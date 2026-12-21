@@ -1,0 +1,23 @@
+# 构建上下文为 Docker/ 目录（不复制仓库其它文件）
+.git
+.gitignore
+.gitattributes
+.editorconfig
+.dockerignore
+README.md
+docker-compose.yml
+.env
+.env.*
+data
+testdata
+*.log
+secret.key
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+frontend/node_modules
+frontend/dist
+frontend/.vite
+tests
+release

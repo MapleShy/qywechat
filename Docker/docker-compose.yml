@@ -1,0 +1,32 @@
+name: wecom-reminder-hub
+
+services:
+  reminder-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_NODE: ${INSTALL_NODE:-true}
+    image: wecom-reminder-hub:${IMAGE_TAG:-latest}
+    container_name: wecom-reminder-hub
+    restart: unless-stopped
+    ports:
+      # 宿主机端口:容器端口；仅本机访问可改为 "127.0.0.1:8765:8765"
+      - "${APP_PORT:-8765}:8765"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      HOST: 0.0.0.0
+      PORT: 8765
+      REMINDER_DATA_DIR: /app/data
+      REMINDER_OPEN_BROWSER: "0"
+      # 仅首次启动时用于创建管理员（已有管理员不会被覆盖）；留空则首次打开网页时创建
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - reminder_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  reminder_data:
+    name: wecom-reminder-hub-data

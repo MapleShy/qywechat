@@ -1,0 +1,156 @@
+"""Dashboard, secrets vault, runtime diagnostics, maintenance."""
+from __future__ import annotations
+
+import platform
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+
+from .. import config
+from ..db import db, purge_old_logs, set_setting, get_setting, utcnow_iso, to_iso
+from ..security import decrypt_text, encrypt_text, require_user
+
+router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(require_user)])
+
+SECRET_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+@router.get("/dashboard")
+def dashboard() -> dict:
+    tz = ZoneInfo(config.DEFAULT_TIMEZONE)
+    local_now = datetime.now(tz)
+    today_start = to_iso(local_now.replace(hour=0, minute=0, second=0, microsecond=0))
+    with db() as conn:
+        robots = conn.execute("SELECT COUNT(*) c FROM robots").fetchone()["c"]
+        robots_enabled = conn.execute("SELECT COUNT(*) c FROM robots WHERE enabled = 1").fetchone()["c"]
+        packs = conn.execute("SELECT COUNT(*) c FROM message_packs").fetchone()["c"]
+        workflows = conn.execute("SELECT COUNT(*) c FROM workflows").fetchone()["c"]
+        workflows_enabled = conn.execute("SELECT COUNT(*) c FROM workflows WHERE enabled = 1").fetchone()["c"]
+        schedules = conn.execute(
+            "SELECT COUNT(*) c FROM workflow_schedules ws JOIN workflows w ON w.id = ws.workflow_id "
+            "WHERE w.enabled = 1 AND ws.next_run_at IS NOT NULL"
+        ).fetchone()["c"]
+        push_total = conn.execute("SELECT COUNT(*) c FROM push_logs WHERE created_at >= ?", (today_start,)).fetchone()["c"]
+        push_success = conn.execute(
+            "SELECT COUNT(*) c FROM push_logs WHERE created_at >= ? AND status = 'success'", (today_start,)
+        ).fetchone()["c"]
+        upcoming = conn.execute(
+            "SELECT ws.workflow_id, ws.cron, ws.timezone, ws.next_run_at, w.name AS workflow_name "
+            "FROM workflow_schedules ws JOIN workflows w ON w.id = ws.workflow_id "
+            "WHERE w.enabled = 1 AND ws.next_run_at IS NOT NULL ORDER BY ws.next_run_at ASC LIMIT 6"
+        ).fetchall()
+        recent_runs = conn.execute(
+            "SELECT id, workflow_id, workflow_name, trigger, status, started_at, finished_at, duration_ms, error "
+            "FROM flow_runs ORDER BY started_at DESC LIMIT 6"
+        ).fetchall()
+        recent_pushes = conn.execute(
+            "SELECT id, source, robot_name, pack_name, msgtype, status, error, created_at "
+            "FROM push_logs ORDER BY created_at DESC LIMIT 8"
+        ).fetchall()
+    return {
+        "counts": {
+            "robots": robots,
+            "robots_enabled": robots_enabled,
+            "packs": packs,
+            "workflows": workflows,
+            "workflows_enabled": workflows_enabled,
+            "schedules": schedules,
+        },
+        "today": {
+            "total": push_total,
+            "success": push_success,
+            "failed": push_total - push_success,
+            "success_rate": round(push_success * 100.0 / push_total, 1) if push_total else None,
+        },
+        "upcoming": [dict(r) for r in upcoming],
+        "recent_runs": [dict(r) for r in recent_runs],
+        "recent_pushes": [dict(r) for r in recent_pushes],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Secrets vault
+# ---------------------------------------------------------------------------
+def _secret_public(row) -> dict:
+    return {"name": row["name"], "masked": "••••••••", "updated_at": row["updated_at"]}
+
+
+@router.get("/secrets")
+def list_secrets() -> dict:
+    with db() as conn:
+        rows = conn.execute("SELECT name, updated_at FROM secrets ORDER BY name ASC").fetchall()
+    return {"secrets": [_secret_public(r) for r in rows]}
+
+
+@router.put("/secrets/{name}")
+def put_secret(name: str, payload: dict = Body(...)) -> dict:
+    if not SECRET_NAME_RE.match(name):
+        raise HTTPException(status_code=400, detail="密钥名只能包含字母、数字、下划线，且不能以数字开头（最长 64 位）")
+    value = str(payload.get("value") or "")
+    if not value:
+        raise HTTPException(status_code=400, detail="密钥值不能为空")
+    if len(value) > 8192:
+        raise HTTPException(status_code=400, detail="密钥值过长（最多 8192 字符）")
+    now = utcnow_iso()
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO secrets(name, value_enc, updated_at) VALUES(?,?,?) "
+            "ON CONFLICT(name) DO UPDATE SET value_enc=excluded.value_enc, updated_at=excluded.updated_at",
+            (name, encrypt_text(value), now),
+        )
+    return {"secret": {"name": name, "masked": "••••••••", "updated_at": now}}
+
+
+@router.delete("/secrets/{name}")
+def delete_secret(name: str) -> dict:
+    with db() as conn:
+        cur = conn.execute("DELETE FROM secrets WHERE name = ?", (name,))
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=404, detail="密钥不存在")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Runtime / maintenance
+# ---------------------------------------------------------------------------
+def _node_info() -> tuple[bool, str | None]:
+    from ..script_runner import find_node
+
+    node = find_node()
+    if not node:
+        return False, None
+    try:
+        res = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=4)
+        if res.returncode == 0:
+            return True, (res.stdout or "").strip()
+    except Exception:
+        pass
+    return False, None
+
+
+@router.get("/runtime")
+def runtime_info() -> dict:
+    node_ok, node_version = _node_info()
+    return {
+        "app_name": config.APP_NAME,
+        "version": config.APP_VERSION,
+        "python_version": platform.python_version(),
+        "python_executable": sys.executable,
+        "node_available": node_ok,
+        "node_version": node_version,
+        "data_dir": str(config.DATA_DIR),
+        "log_retention_days": config.LOG_RETENTION_DAYS,
+        "default_timezone": config.DEFAULT_TIMEZONE,
+        "wecom_api_base": config.WECOM_BASE_URL,
+    }
+
+
+@router.post("/maintenance/purge-logs")
+def purge_logs() -> dict:
+    result = purge_old_logs(config.LOG_RETENTION_DAYS)
+    return {"ok": True, **result}

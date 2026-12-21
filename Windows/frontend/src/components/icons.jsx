@@ -1,0 +1,45 @@
+import {
+  CornerDownLeft,
+  FileCode2,
+  FileText,
+  GitBranch,
+  GitFork,
+  Globe,
+  Hash,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Mic,
+  Newspaper,
+  Repeat,
+  Send,
+  Table2,
+  Timer,
+  Type,
+  Variable,
+  Zap,
+} from 'lucide-react'
+
+export const NODE_ICONS = {
+  trigger: Zap,
+  http: Globe,
+  script: FileCode2,
+  condition: GitBranch,
+  switch: GitFork,
+  loop_start: Repeat,
+  loop_end: CornerDownLeft,
+  set_var: Variable,
+  template: Type,
+  send_message: Send,
+  delay: Timer,
+}
+
+export const MSG_ICONS = {
+  text: Type,
+  markdown: Hash,
+  markdown_v2: Table2,
+  image: ImageIcon,
+  news: Newspaper,
+  file: FileText,
+  voice: Mic,
+  template_card: LayoutTemplate,
+}
