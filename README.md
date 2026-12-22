@@ -43,7 +43,7 @@ docker compose up -d --build
 - 打开 `http://<NAS或服务器IP>:8765/`；首次访问创建管理员账号，或在 `.env` 里填 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 让首次启动自动创建（已有管理员不会被覆盖）。
 - 数据持久化在命名卷 `wecom-reminder-hub-data`（容器内 `/app/data`），重建容器 / 升级镜像不丢数据；容器以非 root 用户（uid 1000）运行。
 - 镜像内同时带 Python 3.13 与 Node.js 22，`.py` / `.js` 脚本都能跑；`.env` 里 `INSTALL_NODE=false` 可跳过安装 Node。
-- 推送 `main` 分支或 `v*` 标签后，GitHub Actions 会构建 `linux/amd64` + `linux/arm64` 镜像并发布到 GHCR：`ghcr.io/<owner>/<repo>:latest`，可直接 `docker pull` 后配合 compose 使用。
+- 推送 `main` 分支或 `v*` 标签后，GitHub Actions 会构建 `linux/amd64` + `linux/arm64` 镜像并发布到 GHCR：`ghcr.io/<owner>/<repo>:latest`，可直接 `docker pull` 后配合 compose 使用。配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` 两个 Secrets 后，同一镜像也会同步推到 Docker Hub（`docker.io/<用户名>/<仓库名>:latest`），飞牛 fnOS 等 NAS 面板只对 Docker Hub 的 `:latest` 提示「有新版本」，详见 `Docker/README.md` 3.1 节。
 - 端口修改、绑定宿主机目录、备份恢复、反向代理 HTTPS、纯 `docker run` 用法等详见 **[Docker/README.md](Docker/README.md)**。
 
 ### 2.2 Windows 版
@@ -340,7 +340,7 @@ cd Windows
 GitHub Actions（`.github/workflows/`）：
 
 - `ci.yml`：每次 push / PR 对 `Windows/` 与 `Docker/` 两个文件夹**分别**运行后端 `test_core.py` + `test_advanced.py`（Windows Runner，带 Node 22）和前端 `npm ci && npm run build`；
-- `docker-publish.yml`：以 `Docker/` 为构建上下文构建镜像，并在容器内验证 `/api/health`、首页 HTML 与内置 Node 版本；push `main` 或 `v*` 标签时推送 `linux/amd64` + `linux/arm64` 镜像到 GHCR；
+- `docker-publish.yml`：以 `Docker/` 为构建上下文构建镜像，并在容器内验证 `/api/health`、首页 HTML 与内置 Node 版本；push `main` 或 `v*` 标签时推送 `linux/amd64` + `linux/arm64` 镜像到 GHCR，并在配置了 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` Secrets 时同步推送 Docker Hub；
 - `release-windows.yml`：push `v*` 标签（或手动触发）时构建 `Windows/frontend` 并打包 `wecom-reminder-hub-windows.zip`（含预构建的 `frontend/dist`、`start.bat`、`app`、`examples`、`Windows/README.md`、LICENSE，zip 根目录直接就是 Windows 版目录结构），上传为 Release 附件和 Actions artifact。
 
 ---

@@ -56,6 +56,20 @@ docker pull ghcr.io/<owner>/<repo>:latest
 
 把 `docker-compose.yml` 里的 `image:` 改成上面的 GHCR 地址，并去掉 `build:` 段（或执行 `docker compose pull && docker compose up -d`）。
 
+### 3.1 同步发布到 Docker Hub（飞牛 fnOS 等 NAS 面板的「有新版本」提示）
+
+飞牛 fnOS 的 Docker 镜像更新检测只查 **Docker Hub** 上的 `:latest` 标签，不会检测 GHCR。`docker-publish.yml` 额外带了一个 `publish-dockerhub` 任务，把同一个镜像同步推到 Docker Hub，配置后即可在 NAS 面板看到「有新版本」提示：
+
+1. 在 [Docker Hub](https://hub.docker.com/) 注册/登录，点 **Create repository** 创建公开仓库（名称与 GitHub 仓库同名，如 `qywechat`，Visibility 选 **Public**）。
+2. Docker Hub → 右上角头像 → **Account settings → Security → New Access Token**，权限选 **Read & Write**，复制生成的 token。
+3. 到 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加两个 Secret：
+   - `DOCKERHUB_USERNAME`：Docker Hub 用户名；
+   - `DOCKERHUB_TOKEN`：上一步的 Access Token。
+4. 到 GitHub 仓库 **Actions → Docker image → Run workflow**（选 `main` 分支）手动运行一次，或直接推送一次 `main`。之后每次推送 `main` / `v*` 标签都会同步更新 Docker Hub 的 `:latest` 和版本号标签。
+5. 在 NAS 上把 compose 的 `image:` 换成 `docker.io/<Docker Hub 用户名>/qywechat:latest`（`docker.io/` 前缀可省略），重新拉取镜像并重建容器。之后镜像更新时，飞牛 Docker 容器/镜像页就会显示「有新版本」。
+
+> 未配置上述两个 Secret 时，`publish-dockerhub` 任务会直接跳过，不影响 GHCR 发布。
+
 ## 4. 数据持久化与备份
 
 - compose 默认使用**命名卷** `wecom-reminder-hub-data`，挂载到容器 `/app/data`：
