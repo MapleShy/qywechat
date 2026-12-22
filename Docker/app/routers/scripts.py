@@ -1,14 +1,16 @@
-"""Script library routes: upload, read/edit, delete."""
+"""Script library routes: upload, read/edit, delete, test."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 
+from ..script_runner import run_script_file
 from ..scripts_store import (
     MAX_SCRIPT_BYTES,
     ScriptError,
     create_script,
     delete_script,
     get_script,
+    get_script_row,
     list_scripts,
     update_script,
 )
@@ -55,6 +57,36 @@ def save_script(script_id: str, payload: dict = Body(...)) -> dict:
     except ScriptError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     return {"script": script}
+
+
+@router.post("/{script_id}/test")
+async def test_script(script_id: str, payload: dict | None = Body(default=None)) -> dict:
+    """Run the saved script once with JSON args (stdin) and return parsed stdout. Does not write run/push logs."""
+    row = get_script_row(script_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="脚本不存在")
+    payload = payload if isinstance(payload, dict) else {}
+    args = payload.get("args", {})
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        raise HTTPException(status_code=400, detail='测试参数必须是 JSON 对象，例如 {"a": 5, "b": 3}')
+    raw_timeout = payload.get("timeout", 30)
+    if isinstance(raw_timeout, bool) or not isinstance(raw_timeout, (int, float, str)):
+        raise HTTPException(status_code=400, detail="超时时间必须是 1 到 300 的整数")
+    try:
+        timeout = int(raw_timeout)
+        if isinstance(raw_timeout, float) and raw_timeout != timeout:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="超时时间必须是 1 到 300 的整数")
+    if not (1 <= timeout <= 300):
+        raise HTTPException(status_code=400, detail="超时时间必须在 1 到 300 秒之间")
+    try:
+        result = await run_script_file(row, args, timeout)
+    except ScriptError as exc:
+        return {"ok": False, "error": str(exc), "output": None, "stdout": "", "stderr": "", "duration_ms": None}
+    return {"ok": True, **result}
 
 
 @router.delete("/{script_id}")

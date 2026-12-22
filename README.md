@@ -21,7 +21,7 @@
 | 即时消息 | 不保存草稿：任选 8 类消息之一，编辑内容、勾选目标群后立即发送；切换类型会保留各类型已填内容，刷新页面即清空；发送记录进入「运行日志 → 推送记录」（来源：即时消息） |
 | 工作流 | 拖拽画布编排：触发器（手动 / 定时）→ HTTP 接口 → 条件判断 / 多分支 / 循环 → 脚本 → 变量 / 模板拼接 → 发送消息 → 延时；支持自定义变量、单节点测试、校验拦截与逐步运行轨迹 |
 | 群机器人 | 管理企业内部群的「消息推送」Webhook，加密存储、页面只显示掩码，支持发送测试消息 |
-| 脚本库 | 上传并在线编辑 `.py` / `.js` 脚本，在工作流里定时或按接口返回执行，stdin JSON → stdout JSON |
+| 脚本库 | 上传并在线编辑 `.py` / `.js` 脚本，上传或保存后可在脚本库直接填 JSON 参数测试；在工作流里定时或按接口返回执行，stdin JSON → stdout JSON |
 | 密钥库 | 加密保存第三方 Token / 密码，用 `{{ secrets.NAME }}` 引用，日志自动脱敏 |
 | 运行日志 | 工作流运行轨迹（每步输入/输出/耗时/错误）与消息推送明细（请求/响应），保留 7 天自动清理 |
 | 定时调度 | 精确到分钟的自定义 Cron + 时区，可预览未来 5 次执行时间；同一工作流不并发，错过不补跑 |
@@ -198,6 +198,7 @@ docker compose up -d --build
 - 支持 `.py`（使用服务内置 Python 解释器）与 `.js`（需要 PATH 中有 `node`），UTF-8 编码，单文件 ≤ 512KB；可在页面在线编辑并保存。
 - **约定**：stdin 收到 JSON 对象（「运行脚本」节点里配置的 args，值支持模板表达式且保留原生类型）；stdout 必须是合法 JSON（整段 JSON，或最后一行是合法 JSON）；`stderr` 与退出码会记入失败日志。
 - 默认超时 30 秒，可在节点里设为 1–300 秒；超时会强制结束整个进程树（Windows 使用 `taskkill /F /T`）。
+- **脚本库在线测试**：上传后自动打开编辑抽屉并定位到「测试脚本」，也可以在脚本卡片上点「测试」。填一份 stdin JSON 参数（如 `{"a": 5, "b": 3}`）即可直接试跑已保存脚本（接口 `POST /api/scripts/{id}/test`，可选超时 1–300 秒），显示 stdout 解析出的 JSON、stderr 与耗时；失败会显示退出码 / 非 JSON / 超时等原因。测试**不写入**工作流运行日志和推送记录，也不需要先建工作流；有未保存修改时需先保存再测。
 - 首版不实现在线安装 pip / npm 依赖；Node 的 stdout 上限 2MB。
 
 Python 示例：
@@ -334,7 +335,7 @@ cd Windows
 
 `Docker/` 文件夹里有一份同样的 `tests/`，在 `Docker/` 目录执行 `python tests/test_core.py`、`python tests/test_advanced.py` 即可验证 Docker 版源码（CI 也会分别测两个文件夹）。
 
-以上测试使用各自目录下的本地 mock 上游服务（`tests/mock_upstream.py`），不会访问真实企业微信。浏览器端冒烟脚本通过 CDP 驱动无头 Chrome：`tests/ui_smoke.mjs`（登录、消息工坊、画布、运行抽屉、日志与设置页）、`tests/ui_instant.mjs`（即时消息）、`tests/ui_workflow_inline.mjs`（画布节点面板的计数循环起始值/步长与流程内联发送编辑）；需先启动服务与 Chrome 远程调试端口，见各脚本头部注释。
+以上测试使用各自目录下的本地 mock 上游服务（`tests/mock_upstream.py`），不会访问真实企业微信。浏览器端冒烟脚本通过 CDP 驱动无头 Chrome：`tests/ui_smoke.mjs`（登录、消息工坊、画布、运行抽屉、日志与设置页）、`tests/ui_instant.mjs`（即时消息）、`tests/ui_workflow_inline.mjs`（画布节点面板的计数循环起始值/步长与流程内联发送编辑）、`tests/ui_script_test.mjs`（脚本库测试面板：上传后点测试、传参运行、成功/失败结果展示）；需先启动服务与 Chrome 远程调试端口，见各脚本头部注释。
 
 GitHub Actions（`.github/workflows/`）：
 

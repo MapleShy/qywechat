@@ -803,6 +803,12 @@ kbd {
 .script-actions { display: flex; gap: 6px; border-top: 1px solid var(--border); padding-top: 9px; margin-top: auto; }
 .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -4px; }
 .script-code { font-size: 12.5px; line-height: 1.6; white-space: pre; overflow: auto; tab-size: 4; }
+.script-test-panel { gap: 9px; }
+.script-test-actions { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.script-test-timeout { width: 124px; }
+.script-test-run { min-width: 132px; justify-content: center; margin-bottom: 1px; }
+.script-test-result { margin-top: 2px; }
+.script-test-raw { margin: 0; padding: 9px 10px; background: #0a111d; border: 1px solid var(--border); border-radius: 9px; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: #ffd2d2; white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow: auto; }
 
 /* ==========================================================================
    Logs
