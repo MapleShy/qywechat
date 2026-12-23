@@ -5,13 +5,14 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 
 from ..script_runner import run_script_file
 from ..scripts_store import (
-    MAX_SCRIPT_BYTES,
     ScriptError,
     create_script,
     delete_script,
     get_script,
+    get_script_max_bytes,
     get_script_row,
     list_scripts,
+    script_limit_error,
     update_script,
 )
 from ..security import require_user
@@ -30,9 +31,12 @@ async def upload_script(
     name: str = Form(""),
     description: str = Form(""),
 ) -> dict:
-    data = await file.read(MAX_SCRIPT_BYTES + 1)
-    if len(data) > MAX_SCRIPT_BYTES:
-        raise HTTPException(status_code=400, detail="脚本文件不能超过 512KB")
+    limit = get_script_max_bytes()
+    if getattr(file, "size", None) and file.size > limit:
+        raise HTTPException(status_code=400, detail=script_limit_error(limit))
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=400, detail=script_limit_error(limit))
     try:
         script = create_script(file.filename or "", data, name, description)
     except ScriptError as exc:

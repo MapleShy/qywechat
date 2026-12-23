@@ -60,6 +60,16 @@ export function fmtBytes(n) {
   return `${(n / 1024 / 1024).toFixed(2)} MB`
 }
 
+export function fmtLimit(bytes) {
+  if (!Number.isFinite(bytes)) return '—'
+  if (bytes >= 1024 * 1024) {
+    const mb = bytes / 1024 / 1024
+    return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`
+  }
+  const kb = bytes / 1024
+  return `${Number.isInteger(kb) ? kb : kb.toFixed(1)} KB`
+}
+
 export function uid(prefix = 'n') {
   return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`
 }

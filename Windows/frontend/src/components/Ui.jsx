@@ -7,7 +7,9 @@ import {
   Copy,
   Info,
   Loader2,
+  Plus,
   Search,
+  Trash2,
   X,
   XCircle,
 } from 'lucide-react'
@@ -132,6 +134,50 @@ export function Toggle({ checked, onChange, disabled = false, label, hint }) {
         </span>
       )}
     </label>
+  )
+}
+
+export function KvEditor({
+  pairs,
+  onChange,
+  addLabel = '添加一行',
+  keyPlaceholder = '名称',
+  valuePlaceholder = '值，支持 {{ 模板 }}',
+}) {
+  const list = Array.isArray(pairs) ? pairs : []
+  const patch = (idx, key, val) => onChange(list.map((p, i) => (i === idx ? { ...p, [key]: val } : p)))
+  return (
+    <div className="kv-editor">
+      {list.map((p, idx) => (
+        <div className="kv-row" key={idx}>
+          <input
+            className="input input-sm mono"
+            value={p.key ?? ''}
+            onChange={(e) => patch(idx, 'key', e.target.value)}
+            placeholder={keyPlaceholder}
+            spellCheck={false}
+          />
+          <input
+            className="input input-sm"
+            value={p.value ?? ''}
+            onChange={(e) => patch(idx, 'value', e.target.value)}
+            placeholder={valuePlaceholder}
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            className="icon-btn icon-btn-danger"
+            title="删除这一行"
+            onClick={() => onChange(list.filter((_, i) => i !== idx))}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn btn-ghost btn-xs btn-dashed" onClick={() => onChange([...list, { key: '', value: '' }])}>
+        <Plus size={13} /> {addLabel}
+      </button>
+    </div>
   )
 }
 

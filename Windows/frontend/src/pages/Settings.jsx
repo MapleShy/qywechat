@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   Eraser,
+  FileCode2,
   Info,
   KeyRound,
   RefreshCw,
@@ -21,7 +22,7 @@ import {
   Spinner,
   useToast,
 } from '../components/Ui.jsx'
-import { fmtFull } from '../util'
+import { fmtFull, fmtLimit } from '../util'
 
 const SECRET_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
@@ -308,13 +309,106 @@ function MaintenanceCard() {
   )
 }
 
+function ScriptLimitCard() {
+  const toast = useToast()
+  const [limits, setLimits] = useState(null)
+  const [kb, setKb] = useState('512')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const apply = (data) => {
+    setLimits(data)
+    setKb(String(Math.round((data?.script_max_bytes ?? 512 * 1024) / 1024)))
+  }
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      apply(await api('/settings'))
+    } catch (e) {
+      toast(errText(e), 'error')
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const minKb = Math.round((limits?.script_max_bytes_min ?? 1024) / 1024)
+  const maxKb = Math.round((limits?.script_max_bytes_max ?? 50 * 1024 * 1024) / 1024)
+  const defaultKb = Math.round((limits?.script_max_bytes_default ?? 512 * 1024) / 1024)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setError('')
+    const value = Number(kb)
+    if (!Number.isInteger(value) || value < minKb || value > maxKb) {
+      setError(`请输入 ${minKb}–${maxKb} 之间的整数（单位 KB）`)
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await api('/settings', { method: 'PUT', body: { script_max_bytes: value * 1024 } })
+      apply(res)
+      toast(`脚本大小上限已保存为 ${fmtLimit(res.script_max_bytes)}`)
+    } catch (err) {
+      setError(errText(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="card settings-card script-limit-card">
+      <div className="card-head">
+        <div className="card-title"><FileCode2 size={16} /> 脚本上传上限</div>
+        <span className="card-hint">当前 {limits ? fmtLimit(limits.script_max_bytes) : '读取中…'}</span>
+      </div>
+      <div className="field-hint settings-lead">
+        脚本库上传文件、在线保存脚本都按这个上限校验；调整后立即生效，无需重启，刷新「脚本库」页面即可。默认 {defaultKb} KB，允许范围 {minKb}–{maxKb} KB（最大 50 MB）。
+      </div>
+      {loading && !limits ? (
+        <LoadingBlock text="正在读取脚本设置…" />
+      ) : (
+        <form className="form-stack" onSubmit={submit} noValidate>
+          <Field label="单脚本最大大小（KB）" hint={`例如 512 = 512KB，1024 = 1MB；默认 ${defaultKb} KB`}>
+            <input
+              className="input"
+              type="number"
+              min={minKb}
+              max={maxKb}
+              step={1}
+              value={kb}
+              onChange={(e) => setKb(e.target.value)}
+              disabled={saving}
+            />
+          </Field>
+          {error && <div className="form-error">{error}</div>}
+          <div className="card-actions">
+            <button type="submit" className="btn btn-primary" disabled={saving || loading}>
+              {saving ? <Spinner size={14} /> : <Save size={15} />} 保存上限
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setKb(String(defaultKb)); setError('') }} disabled={saving}>
+              填入默认值
+            </button>
+            <span className="field-hint">保存后脚本库的上传与保存校验立即使用新上限。</span>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 export default function SettingsPage() {
   const { username } = useOutletContext() || {}
   return (
     <div className="page">
       <PageHeader
         title="系统设置"
-        desc="管理员账号、密钥库、运行环境与日志维护。所有敏感信息加密保存，页面与日志只显示掩码。"
+        desc="管理员账号、密钥库、脚本上传上限、运行环境与日志维护。所有敏感信息加密保存，页面与日志只显示掩码。"
         icon={ShieldCheck}
       />
       <div className="callout">
@@ -330,6 +424,7 @@ export default function SettingsPage() {
         </div>
         <div className="settings-col">
           <RuntimeCard />
+          <ScriptLimitCard />
           <MaintenanceCard />
         </div>
       </div>

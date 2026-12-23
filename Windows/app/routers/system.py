@@ -14,6 +14,14 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from .. import config
 from ..db import db, purge_old_logs, set_setting, get_setting, utcnow_iso, to_iso
 from ..security import decrypt_text, encrypt_text, require_user
+from ..scripts_store import (
+    DEFAULT_SCRIPT_MAX_BYTES,
+    MAX_SCRIPT_MAX_BYTES,
+    MIN_SCRIPT_MAX_BYTES,
+    ScriptError,
+    get_script_max_bytes,
+    set_script_max_bytes,
+)
 
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(require_user)])
 
@@ -113,6 +121,35 @@ def delete_secret(name: str) -> dict:
     if cur.rowcount == 0:
         raise HTTPException(status_code=404, detail="密钥不存在")
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+def _settings_public() -> dict:
+    return {
+        "script_max_bytes": get_script_max_bytes(),
+        "script_max_bytes_default": DEFAULT_SCRIPT_MAX_BYTES,
+        "script_max_bytes_min": MIN_SCRIPT_MAX_BYTES,
+        "script_max_bytes_max": MAX_SCRIPT_MAX_BYTES,
+    }
+
+
+@router.get("/settings")
+def read_settings() -> dict:
+    return _settings_public()
+
+
+@router.put("/settings")
+def update_settings(payload: dict = Body(...)) -> dict:
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="请求体必须是 JSON 对象")
+    if "script_max_bytes" in payload:
+        try:
+            set_script_max_bytes(payload.get("script_max_bytes"))
+        except ScriptError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+    return _settings_public()
 
 
 # ---------------------------------------------------------------------------

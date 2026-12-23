@@ -7,9 +7,10 @@ import re
 import shutil
 import uuid
 from pathlib import Path
+from typing import Any
 
 from . import config
-from .db import db, utcnow_iso
+from .db import db, get_setting, set_setting, utcnow_iso
 from .messaging import workflows_using_script
 
 STARTER_PYTHON = '''import json
@@ -35,11 +36,65 @@ const result = { message: `你好，${name}！`, received: data };
 console.log(JSON.stringify(result));
 '''
 
-MAX_SCRIPT_BYTES = 512 * 1024
+DEFAULT_SCRIPT_MAX_BYTES = 512 * 1024
+MIN_SCRIPT_MAX_BYTES = 1024
+MAX_SCRIPT_MAX_BYTES = 50 * 1024 * 1024
+SCRIPT_MAX_BYTES_SETTING = "script_max_bytes"
 
 
 class ScriptError(ValueError):
     pass
+
+
+def format_byte_limit(limit: int) -> str:
+    """Human readable byte limit, e.g. 512KB / 1.5MB."""
+    if limit >= 1024 * 1024:
+        mb = limit / (1024 * 1024)
+        return f"{int(mb)}MB" if mb.is_integer() else f"{mb:g}MB"
+    if limit >= 1024:
+        kb = limit / 1024
+        return f"{int(kb)}KB" if kb.is_integer() else f"{kb:g}KB"
+    return f"{limit} 字节"
+
+
+def script_limit_error(limit: int) -> str:
+    return f"脚本文件不能超过 {format_byte_limit(limit)}（可在「系统设置 → 脚本上传上限」中调整）"
+
+
+def get_script_max_bytes() -> int:
+    """Current max script file size in bytes; invalid / missing setting falls back to the default."""
+    raw = get_setting(SCRIPT_MAX_BYTES_SETTING)
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return DEFAULT_SCRIPT_MAX_BYTES
+    if value < MIN_SCRIPT_MAX_BYTES or value > MAX_SCRIPT_MAX_BYTES or value % 1024 != 0:
+        return DEFAULT_SCRIPT_MAX_BYTES
+    return value
+
+
+def set_script_max_bytes(value: Any) -> int:
+    if isinstance(value, bool) or value is None:
+        raise ScriptError("脚本大小上限必须是整数（单位：字节）")
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ScriptError("脚本大小上限必须是整数（单位：字节）")
+        num = int(value)
+    elif isinstance(value, int):
+        num = value
+    elif isinstance(value, str) and value.strip().lstrip("+-").isdigit():
+        num = int(value.strip())
+    else:
+        raise ScriptError("脚本大小上限必须是整数（单位：字节）")
+    if num % 1024 != 0:
+        raise ScriptError("脚本大小上限必须是 1KB 的整数倍")
+    if num < MIN_SCRIPT_MAX_BYTES or num > MAX_SCRIPT_MAX_BYTES:
+        raise ScriptError(
+            f"脚本大小上限必须在 {MIN_SCRIPT_MAX_BYTES // 1024}KB 到 "
+            f"{MAX_SCRIPT_MAX_BYTES // (1024 * 1024)}MB 之间"
+        )
+    set_setting(SCRIPT_MAX_BYTES_SETTING, str(num))
+    return num
 
 
 def runtime_from_filename(filename: str) -> str:
@@ -113,8 +168,9 @@ def get_script(script_id: str) -> dict:
 
 
 def create_script(filename: str, content_bytes: bytes, name: str | None = None, description: str = "") -> dict:
-    if len(content_bytes) > MAX_SCRIPT_BYTES:
-        raise ScriptError("脚本文件不能超过 512KB")
+    limit = get_script_max_bytes()
+    if len(content_bytes) > limit:
+        raise ScriptError(script_limit_error(limit))
     runtime = runtime_from_filename(filename or "")
     safe_name = _safe_filename(filename, runtime)
     try:
@@ -150,8 +206,9 @@ def update_script(script_id: str, data: dict) -> dict:
     path = config.SCRIPTS_DIR / row["stored_name"]
     if "code" in data and data["code"] is not None:
         code = str(data["code"])
-        if len(code.encode("utf-8")) > MAX_SCRIPT_BYTES:
-            raise ScriptError("脚本文件不能超过 512KB")
+        limit = get_script_max_bytes()
+        if len(code.encode("utf-8")) > limit:
+            raise ScriptError(script_limit_error(limit))
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(code, encoding="utf-8", newline="\n")

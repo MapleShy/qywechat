@@ -100,8 +100,23 @@ assert(panelText.includes('测试脚本') && panelText.includes('测试参数') 
 const visible = await ev(`(() => { const r = document.querySelector('.script-test-panel').getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight; })()`)
 assert(visible, 'test panel scrolled into view')
 
-console.log('== run passing test ==')
-await setValue('.script-test-panel textarea', '{"a": 5, "b": 3}')
+const addParam = () => click('.script-test-panel .kv-editor .btn-dashed')
+const setKv = (idx, k, v) => ev(`(() => {
+  const rows = [...document.querySelectorAll('.script-test-panel .kv-row')];
+  const row = rows[${idx}]; if (!row) return false;
+  const inputs = row.querySelectorAll('input');
+  const set = (el, val) => { const proto = HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  set(inputs[0], ${JSON.stringify(k)}); set(inputs[1], ${JSON.stringify(v)}); return true;
+})()`)
+
+console.log('== add params via key/value rows and run passing test ==')
+assert(await addParam(), 'first 添加参数 button works')
+assert(await addParam(), 'second 添加参数 button works')
+assert(await ev(`document.querySelectorAll('.script-test-panel .kv-row').length === 2`), 'two parameter rows rendered')
+assert(await setKv(0, 'a', '5'), 'param a filled')
+assert(await setKv(1, 'b', '3'), 'param b filled')
+await sleep(200)
+assert((await ev(`document.querySelector('.script-test-panel').innerText`)).includes('{"a":5,"b":3}'), 'stdin JSON preview reflects typed params')
 await click('.script-test-run')
 await waitFor(`!!document.querySelector('.script-test-result.is-ok')`, 12000, 'success result')
 const okText = await ev(`document.querySelector('.script-test-result').innerText`)
@@ -109,18 +124,31 @@ assert(okText.includes('测试通过') && okText.includes('"sum": 8') && okText.
 await shot('40-script-test-ok.jpg')
 
 console.log('== run failing test ==')
-await setValue('.script-test-panel textarea', '{"a": "abc", "b": 3}')
+assert(await setKv(0, 'a', 'abc'), 'param a changed to non-number')
+await sleep(150)
 await click('.script-test-run')
 await waitFor(`!!document.querySelector('.script-test-result.is-bad')`, 12000, 'failure result')
 const badText = await ev(`document.querySelector('.script-test-result').innerText`)
 assert(badText.includes('测试失败') && badText.includes('参数 a 必须是数字'), 'script error surfaced in panel')
 await shot('41-script-test-fail.jpg')
 
-console.log('== invalid args JSON stays local ==')
-await setValue('.script-test-panel textarea', '{bad json')
-await click('.script-test-run')
-await sleep(500)
-assert((await ev(`document.querySelector('.script-test-result.is-bad')?.innerText || ''`)).includes('必须是数字'), 'invalid JSON not sent to server (result unchanged)')
+console.log('== script size limit in settings page ==')
+await goto(`${APP}/settings`, `!!document.querySelector('.script-limit-card')`, 'settings page')
+await waitFor(`!!document.querySelector('.script-limit-card input[type="number"]')`, 8000, 'limit input')
+const initialKb = await ev(`document.querySelector('.script-limit-card input[type="number"]').value`)
+assert(String(initialKb) === '512', 'default script limit 512KB shown in settings')
+await setValue('.script-limit-card input[type="number"]', '0')
+await click('.script-limit-card button[type="submit"]')
+await sleep(300)
+assert((await ev(`document.querySelector('.script-limit-card .form-error')?.innerText || ''`)).includes('1–51200'), 'out-of-range limit blocked locally')
+await setValue('.script-limit-card input[type="number"]', '1024')
+await click('.script-limit-card button[type="submit"]')
+await waitFor(`(document.querySelector('.script-limit-card .card-hint')?.innerText || '').includes('1 MB')`, 8000, 'saved limit hint')
+const savedLimit = await ev(`fetch('/api/settings', { credentials: 'same-origin' }).then(r => r.json()).then(d => d.script_max_bytes)`)
+assert(savedLimit === 1048576, 'settings API returns 1MB after saving')
+await shot('42-script-limit-setting.jpg')
+await goto(`${APP}/scripts`, `document.querySelectorAll('.script-card').length >= 1`, 'scripts page after limit change')
+assert((await ev(`document.querySelector('.page').innerText`)).includes('≤ 1 MB'), 'scripts page callout shows updated limit')
 
 await sleep(250)
 if (pageErrors.length) throw new Error('page errors:\n' + pageErrors.join('\n'))

@@ -17,17 +17,40 @@ import {
   EmptyState,
   Field,
   JsonBlock,
+  KvEditor,
   LoadingBlock,
   Modal,
   PageHeader,
   Spinner,
   useToast,
 } from '../components/Ui.jsx'
-import { fmtBytes, fmtTime } from '../util'
+import { fmtBytes, fmtLimit, fmtTime } from '../util'
 
 const RUNTIME_LABEL = { python: 'Python', node: 'Node.js' }
+const DEFAULT_SCRIPT_LIMIT = 512 * 1024
 
-function UploadModal({ open, onClose, onUploaded }) {
+function parseArgValue(raw) {
+  const text = String(raw ?? '')
+  const trimmed = text.trim()
+  if (trimmed === '') return ''
+  try {
+    return JSON.parse(trimmed)
+  } catch {
+    return text
+  }
+}
+
+function buildArgs(params) {
+  const args = {}
+  for (const p of Array.isArray(params) ? params : []) {
+    const key = String(p?.key ?? '').trim()
+    if (!key) continue
+    args[key] = parseArgValue(p?.value ?? '')
+  }
+  return args
+}
+
+function UploadModal({ open, onClose, onUploaded, maxBytes = DEFAULT_SCRIPT_LIMIT }) {
   const toast = useToast()
   const inputRef = useRef(null)
   const [file, setFile] = useState(null)
@@ -54,8 +77,8 @@ function UploadModal({ open, onClose, onUploaded }) {
       setFile(null)
       return
     }
-    if (f.size > 512 * 1024) {
-      setError('脚本文件不能超过 512KB')
+    if (f.size > maxBytes) {
+      setError(`脚本文件不能超过 ${fmtLimit(maxBytes)}`)
       setFile(null)
       return
     }
@@ -92,7 +115,7 @@ function UploadModal({ open, onClose, onUploaded }) {
       open={open}
       onClose={uploading ? undefined : onClose}
       title="上传脚本"
-      subtitle="支持 Python（.py）与 Node.js（.js），UTF-8 编码，最大 512KB。"
+      subtitle={`支持 Python（.py）与 Node.js（.js），UTF-8 编码，最大 ${fmtLimit(maxBytes)}。`}
       width={560}
       footer={
         <>
@@ -114,7 +137,7 @@ function UploadModal({ open, onClose, onUploaded }) {
         <button type="button" className="upload-drop" onClick={() => inputRef.current?.click()}>
           {file ? <FileCode2 size={22} /> : <UploadCloud size={22} />}
           <span className="upload-title">{file ? file.name : '点击选择 .py / .js 文件'}</span>
-          <span className="upload-hint">{file ? `${fmtBytes(file.size)} · 点击可重新选择` : '最大 512KB；上传后可在脚本库中在线编辑'}</span>
+          <span className="upload-hint">{file ? `${fmtBytes(file.size)} · 点击可重新选择` : `最大 ${fmtLimit(maxBytes)}；上传后可在脚本库中在线编辑`}</span>
         </button>
         <Field label="脚本名称" hint="留空则使用文件名（不含扩展名）">
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：天气格式化" maxLength={80} />
@@ -139,7 +162,7 @@ function EditDrawer({ scriptId, autoFocusTest, onClose, onSaved, onDeleted }) {
   const [dirty, setDirty] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [testArgs, setTestArgs] = useState('{}')
+  const [testParams, setTestParams] = useState([])
   const [testTimeout, setTestTimeout] = useState(30)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState(null)
@@ -152,7 +175,7 @@ function EditDrawer({ scriptId, autoFocusTest, onClose, onSaved, onDeleted }) {
     setLoading(true)
     setScript(null)
     setDirty(false)
-    setTestArgs('{}')
+    setTestParams([])
     setTestTimeout(30)
     setTestResult(null)
     setTesting(false)
@@ -194,17 +217,7 @@ function EditDrawer({ scriptId, autoFocusTest, onClose, onSaved, onDeleted }) {
       toast('脚本有未保存修改，请先保存再测试', 'error')
       return
     }
-    let args
-    try {
-      args = JSON.parse(testArgs.trim() || '{}')
-    } catch (e) {
-      toast(`测试参数不是合法 JSON：${e.message}`, 'error', '无法解析参数')
-      return
-    }
-    if (!args || typeof args !== 'object' || Array.isArray(args)) {
-      toast('测试参数必须是 JSON 对象，例如 {"a": 5, "b": 3}', 'error')
-      return
-    }
+    const args = buildArgs(testParams)
     const timeout = Number(testTimeout)
     if (!Number.isInteger(timeout) || timeout < 1 || timeout > 300) {
       toast('超时时间必须是 1 到 300 的整数', 'error')
@@ -330,19 +343,24 @@ function EditDrawer({ scriptId, autoFocusTest, onClose, onSaved, onDeleted }) {
                 <FlaskConical size={14} /> 测试脚本
               </div>
               <div className="field-hint">
-                上传/保存后可直接在这里试跑：<code>stdin</code> 传下面的 JSON 对象，查看 <code>stdout</code> 解析出的 JSON、
+                上传/保存后可直接在这里试跑：<code>stdin</code> 传下面添加的参数对象，查看 <code>stdout</code> 解析出的 JSON、
                 <code>stderr</code> 与耗时。测试使用已保存的版本，不会写入工作流运行日志或推送记录。
               </div>
-              <Field label="测试参数（stdin JSON 对象）" hint={dirty ? '当前有未保存修改，请先保存再测试' : '脚本不需要参数时留 {} 即可；例如 {"a": 5, "b": 3}'}>
-                <textarea
-                  className="input textarea code-area"
-                  rows={3}
-                  value={testArgs}
-                  onChange={(e) => setTestArgs(e.target.value)}
-                  placeholder='{"a": 5, "b": 3}'
-                  spellCheck={false}
+              <Field
+                label="测试参数（stdin JSON 对象）"
+                hint={dirty ? '当前有未保存修改，请先保存再测试' : '点「添加参数」逐个填写参数名和值，不需要参数时留空即可。值按 JSON 自动识别类型：5 → 数字，true → 布尔，"5" → 字符串，其余按纯文本传入。'}
+              >
+                <KvEditor
+                  pairs={testParams}
+                  onChange={setTestParams}
+                  addLabel="添加参数"
+                  keyPlaceholder="参数名"
+                  valuePlaceholder="值，如 5 / hello / true"
                 />
               </Field>
+              {testParams.length > 0 && (
+                <div className="field-hint">将作为 stdin 传入：<code>{JSON.stringify(buildArgs(testParams))}</code></div>
+              )}
               <div className="script-test-actions">
                 <Field label="超时（秒）" className="script-test-timeout">
                   <input
@@ -406,6 +424,7 @@ function EditDrawer({ scriptId, autoFocusTest, onClose, onSaved, onDeleted }) {
 export default function Scripts() {
   const toast = useToast()
   const [scripts, setScripts] = useState([])
+  const [maxBytes, setMaxBytes] = useState(DEFAULT_SCRIPT_LIMIT)
   const [loading, setLoading] = useState(true)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -424,8 +443,9 @@ export default function Scripts() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const res = await api('/scripts')
+      const [res, settings] = await Promise.all([api('/scripts'), api('/settings').catch(() => null)])
       setScripts(res.scripts || [])
+      if (settings && Number.isFinite(settings.script_max_bytes)) setMaxBytes(settings.script_max_bytes)
     } catch (e) {
       toast(errText(e), 'error')
     } finally {
@@ -453,8 +473,8 @@ export default function Scripts() {
       <div className="callout">
         <UploadCloud size={17} />
         <div>
-          <b>脚本约定：</b>stdin 传入 JSON 参数 → stdout 输出 JSON；默认超时 30 秒（节点里可调 1–300 秒）。只允许 <code>.py</code> 与 <code>.js</code>，单文件 ≤ 512KB，不支持在线安装 pip / npm 依赖。首版使用系统 Python 与 PATH 里的 node。
-          <b> 上传或保存后点脚本卡片上的「测试」</b>，填一份 JSON 参数就能试跑，不用建工作流。
+          <b>脚本约定：</b>stdin 传入 JSON 参数 → stdout 输出 JSON；默认超时 30 秒（节点里可调 1–300 秒）。只允许 <code>.py</code> 与 <code>.js</code>，单文件 ≤ {fmtLimit(maxBytes)}（可在「系统设置 → 脚本上传上限」调整），不支持在线安装 pip / npm 依赖。首版使用系统 Python 与 PATH 里的 node。
+          <b> 上传或保存后点脚本卡片上的「测试」</b>，添加参数就能试跑，不用建工作流。
         </div>
       </div>
 
@@ -504,6 +524,7 @@ export default function Scripts() {
       <UploadModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
+        maxBytes={maxBytes}
         onUploaded={(s) => {
           load(true)
           openEditor(s.id, true)
