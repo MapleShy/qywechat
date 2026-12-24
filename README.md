@@ -44,7 +44,7 @@ docker compose up -d --build
 - 数据持久化在命名卷 `wecom-reminder-hub-data`（容器内 `/app/data`），重建容器 / 升级镜像不丢数据；容器以非 root 用户（uid 1000）运行。
 - 镜像内同时带 Python 3.13 与 Node.js 22，`.py` / `.js` 脚本都能跑；`.env` 里 `INSTALL_NODE=false` 可跳过安装 Node。
 - 推送 `main` 分支或 `v*` 标签后，GitHub Actions 会构建 `linux/amd64` + `linux/arm64` 镜像并发布到 GHCR：`ghcr.io/<owner>/<repo>:latest`，可直接 `docker pull` 后配合 compose 使用。配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` 两个 Secrets 后，同一镜像也会同步推到 Docker Hub（`docker.io/<用户名>/<仓库名>:latest`），飞牛 fnOS 等 NAS 面板只对 Docker Hub 的 `:latest` 提示「有新版本」，详见 `Docker/README.md` 3.1 节。
-- **fnOS 自动更新**：使用 `Docker/docker-compose.auto.yml`（GHCR 镜像 + Watchtower）即可在每次 `main` 构建成功后自动拉取并重建容器；详见 **[Docker/README.md](Docker/README.md)** 3.2 节。
+- **fnOS 自动更新**：使用 `Docker/docker-compose.auto.yml`（GHCR 国内源镜像 + Watchtower）即可在每次 `main` 构建成功后自动拉取并重建容器；详见 **[Docker/README.md](Docker/README.md)** 3.2 节。
 - 端口修改、绑定宿主机目录、备份恢复、反向代理 HTTPS、纯 `docker run` 用法等详见 **[Docker/README.md](Docker/README.md)**。
 
 ### 2.2 Windows 版

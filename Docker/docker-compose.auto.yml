@@ -2,7 +2,7 @@ name: wecom-reminder-hub
 
 services:
   reminder-hub:
-    image: ${REMINDER_IMAGE:-ghcr.io/mapleshy/qywechat:latest}
+    image: ${REMINDER_IMAGE:-ghcr.nju.edu.cn/mapleshy/qywechat:latest}
     pull_policy: always
     container_name: wecom-reminder-hub
     restart: unless-stopped
@@ -28,7 +28,7 @@ services:
 
   watchtower:
     # containrrr/watchtower 已停止维护；这里使用其持续维护的社区分支。
-    image: nickfedor/watchtower:latest
+    image: ghcr.nju.edu.cn/nicholas-fedor/watchtower:latest
     pull_policy: always
     container_name: wecom-reminder-hub-watchtower
     restart: unless-stopped
