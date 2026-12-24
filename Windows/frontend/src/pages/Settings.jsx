@@ -282,42 +282,25 @@ function VersionCard() {
     return () => { alive = false }
   }, [])
 
-  const waitForUpdate = async (oldVersion) => {
-    const deadline = Date.now() + 150000
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-      try {
-        const response = await fetch('/api/health', { cache: 'no-store' })
-        if (!response.ok) continue
-        const health = await response.json()
-        if (health.version && health.version !== oldVersion) {
-          setUpdateKind('success')
-          setUpdateMsg(`已更新到 v${health.version}，页面即将刷新…`)
-          setTimeout(() => window.location.reload(), 1500)
-          return
-        }
-      } catch {
-        // 容器更新期间会短暂连不上，继续等待它重新起来。
-      }
-    }
-    setChecking(false)
-    setUpdateKind('info')
-    setUpdateMsg('检查请求已发送；若发现新版本，容器稍后会自动重启并生效。')
-  }
-
-  const triggerUpdate = async () => {
+  const checkUpdate = async () => {
     if (!data || checking) return
     setChecking(true)
     setUpdateKind('info')
-    setUpdateMsg('正在检测更新并请求 Watchtower 检查镜像…')
+    setUpdateMsg('正在检查最新版本…')
     try {
-      const res = await api('/update', { method: 'POST' })
-      setUpdateMsg(res.message || '已开始检测更新…')
-      await waitForUpdate(data.version)
+      const res = await api('/update/check')
+      if (res.has_update) {
+        setUpdateKind('warn')
+        setUpdateMsg(`发现新版本 v${res.latest}（当前 v${res.current}）。请到飞牛 Docker → 本地镜像里更新。`)
+      } else {
+        setUpdateKind('success')
+        setUpdateMsg(`当前已是最新版本 v${res.current}。`)
+      }
     } catch (e) {
-      setChecking(false)
       setUpdateKind('error')
       setUpdateMsg(errText(e))
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -328,8 +311,8 @@ function VersionCard() {
         <div className="version-head-actions">
           {data?.version && <span className="badge badge-type">当前 v{data.version}</span>}
           {data && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={triggerUpdate} disabled={checking}>
-              {checking ? <Spinner size={14} /> : <RefreshCw size={14} />} {checking ? '正在更新…' : '检测更新'}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={checkUpdate} disabled={checking}>
+              {checking ? <Spinner size={14} /> : <RefreshCw size={14} />} {checking ? '正在检查…' : '检查更新'}
             </button>
           )}
         </div>
@@ -346,7 +329,7 @@ function VersionCard() {
               <div className="version-number">v{data.version}</div>
             </div>
             <p className="version-note">
-              Docker 自动更新版会在新镜像发布后由 Watchtower 拉取并重建容器，数据卷保持不变。
+              “检查更新”只比较版本并提示是否有新版，不会拉取镜像或重启容器。Docker 部署请到飞牛 Docker → 本地镜像里更新。
             </p>
           </div>
           {updateMsg && <div className={`update-message update-${updateKind}`}>{updateMsg}</div>}

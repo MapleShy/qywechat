@@ -7,12 +7,11 @@ import shutil
 import subprocess
 import sys
 import time
-import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
 from .. import config
 from ..changelog import CHANGELOG
@@ -30,7 +29,6 @@ from ..scripts_store import (
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(require_user)])
 
 SECRET_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
-logger = logging.getLogger(__name__)
 
 
 @router.get("/dashboard")
@@ -208,34 +206,45 @@ def changelog_info() -> dict:
     return {"version": config.APP_VERSION, "entries": CHANGELOG}
 
 
-def _trigger_watchtower_update() -> None:
-    """Ask the Watchtower HTTP API to check and update the labeled app container now."""
-    base = config.UPDATE_TRIGGER_URL.rstrip("/")
-    if not base:
-        return
-    headers = {"Authorization": f"Bearer {config.UPDATE_TRIGGER_TOKEN}"} if config.UPDATE_TRIGGER_TOKEN else {}
+def _version_key(value: str) -> tuple[int, ...]:
+    main = str(value or "").strip().split("-", 1)[0].split("+", 1)[0]
+    return tuple(int(part) for part in re.findall(r"\d+", main)[:3])
+
+
+@router.get("/update/check")
+def check_update() -> dict:
+    """Compare this app's version with the latest GitHub release. Never pulls or restarts anything."""
+    url = config.UPDATE_CHECK_URL
+    if not url:
+        raise HTTPException(status_code=503, detail="未配置更新检查地址")
     try:
-        response = httpx.post(base + "/v1/update", headers=headers, timeout=300.0)
-        if response.status_code >= 400:
-            logger.warning("Watchtower update API HTTP %s: %s", response.status_code, response.text[:200])
-        else:
-            logger.info("Watchtower update requested: %s", response.text[:300])
-    except Exception:
-        logger.exception("Watchtower update request failed")
-
-
-@router.post("/update")
-def trigger_update(background_tasks: BackgroundTasks) -> dict:
-    if not config.UPDATE_TRIGGER_URL or not config.UPDATE_TRIGGER_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="当前部署未配置自动更新。请使用带 Watchtower HTTP API 的 docker-compose.auto.yml，并设置 UPDATE_TRIGGER_URL / UPDATE_TRIGGER_TOKEN。",
+        response = httpx.get(
+            url,
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "qywechat-update-check"},
+            timeout=10.0,
+            follow_redirects=True,
         )
-    background_tasks.add_task(_trigger_watchtower_update)
+    except httpx.HTTPError:
+        raise HTTPException(status_code=502, detail="检查更新失败：无法连接 GitHub，请稍后重试")
+    if response.status_code == 404:
+        raise HTTPException(status_code=502, detail="检查更新失败：仓库还没有已发布的 Release")
+    if not response.is_success:
+        raise HTTPException(status_code=502, detail=f"检查更新失败：GitHub 返回 HTTP {response.status_code}")
+    try:
+        data = response.json()
+    except ValueError:
+        raise HTTPException(status_code=502, detail="检查更新失败：GitHub 返回了无法解析的内容")
+    latest = str(data.get("tag_name") or "").strip().lstrip("vV")
+    current = config.APP_VERSION
+    if not latest or not _version_key(latest) or not _version_key(current):
+        raise HTTPException(status_code=502, detail="检查更新失败：版本号格式不正确")
     return {
-        "ok": True,
-        "started": True,
-        "message": "已开始检测更新；如果发现新镜像，Watchtower 会自动更新并重启容器。",
+        "current": current,
+        "latest": latest,
+        "has_update": _version_key(latest) > _version_key(current),
+        "release_name": str(data.get("name") or latest),
+        "release_url": str(data.get("html_url") or ""),
+        "published_at": data.get("published_at"),
     }
 
 

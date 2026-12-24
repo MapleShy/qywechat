@@ -21,9 +21,6 @@ services:
       # 仅首次启动时用于创建管理员（已有管理员不会被覆盖）；留空则首次打开网页时创建
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      # 页面“检测更新”按钮通过内部 Watchtower HTTP API 触发立即检查/更新
-      UPDATE_TRIGGER_URL: http://watchtower:8080
-      UPDATE_TRIGGER_TOKEN: ${WATCHTOWER_HTTP_API_TOKEN:-qywechat-internal-update}
     volumes:
       - reminder_data:/app/data
     security_opt:
@@ -43,11 +40,6 @@ services:
       WATCHTOWER_TIMEOUT: 30s
       # 秒；默认每小时检查一次。可在 .env 里改 WATCHTOWER_POLL_INTERVAL。
       WATCHTOWER_POLL_INTERVAL: ${WATCHTOWER_POLL_INTERVAL:-3600}
-      # 开启 HTTP API（仅 Compose 内部网络可达，不需要映射宿主机端口）
-      WATCHTOWER_HTTP_API_ENDPOINTS: update
-      WATCHTOWER_HTTP_API_TOKEN: ${WATCHTOWER_HTTP_API_TOKEN:-qywechat-internal-update}
-      # 开启 HTTP API 后仍保留上面的定时轮询
-      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
     volumes:
       # fnOS / 常见 Linux Docker 的 socket 路径；如不同可在 .env 设 DOCKER_SOCK。
       - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock

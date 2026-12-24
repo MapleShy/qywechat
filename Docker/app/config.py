@@ -16,13 +16,14 @@ FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8765"))
 WECOM_BASE_URL = os.environ.get("WECOM_BASE_URL", "https://qyapi.weixin.qq.com").rstrip("/")
-UPDATE_TRIGGER_URL = os.environ.get("UPDATE_TRIGGER_URL", "").strip().rstrip("/")
-UPDATE_TRIGGER_TOKEN = os.environ.get("UPDATE_TRIGGER_TOKEN", "").strip()
+UPDATE_CHECK_URL = os.environ.get(
+    "UPDATE_CHECK_URL", "https://api.github.com/repos/MapleShy/qywechat/releases/latest"
+).strip()
 # Set by start.bat: open the default browser once the service is ready.
 OPEN_BROWSER = os.environ.get("REMINDER_OPEN_BROWSER", "").strip().lower() in ("1", "true", "yes", "on")
 
 APP_NAME = "企微提醒台"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 
 LOG_RETENTION_DAYS = 7
 SESSION_COOKIE = "rb_session"

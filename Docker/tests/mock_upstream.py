@@ -62,6 +62,13 @@ class MockHandler(BaseHTTPRequestHandler):
             return self._json(500, {"error": "boom"})
         if parsed.path == "/mock/echo":
             return self._json(200, {"echo": query})
+        if parsed.path == "/mock/latest-release":
+            return self._json(200, {
+                "tag_name": "v9.9.9",
+                "name": "v9.9.9",
+                "html_url": "https://github.com/MapleShy/qywechat/releases/tag/v9.9.9",
+                "published_at": "2026-12-24T00:00:00Z",
+            })
         return self._json(404, {"error": "not found"})
 
     def do_POST(self):

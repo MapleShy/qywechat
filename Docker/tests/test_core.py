@@ -20,6 +20,7 @@ TMP = tempfile.mkdtemp(prefix="rb_test_")
 server, mock, port = start_mock_server(0)
 os.environ["REMINDER_DATA_DIR"] = TMP
 os.environ["WECOM_BASE_URL"] = f"http://127.0.0.1:{port}"
+os.environ["UPDATE_CHECK_URL"] = f"http://127.0.0.1:{port}/mock/latest-release"
 os.environ["ADMIN_USERNAME"] = "admin"
 os.environ["ADMIN_PASSWORD"] = "TestPass123!"
 
@@ -72,8 +73,14 @@ def main():
             and ch["entries"][0].get("version") == ch["version"],
             "changelog matches current version",
         )
-        r = client.post("/api/update")
-        check(r.status_code == 503, "update trigger requires Watchtower configuration")
+        r = client.get("/api/update/check")
+        upd = r.json()
+        check(r.status_code == 200, r.text)
+        check(
+            upd.get("current") == ch["version"] and upd.get("latest") == "9.9.9"
+            and upd.get("has_update") is True and upd.get("release_url", "").endswith("/v9.9.9"),
+            "update check reports newer release without triggering an update",
+        )
 
         print("== robots ==")
         wh = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key-1234"
@@ -236,6 +243,21 @@ def main():
         check(r.status_code == 200 and r.json()["workflow"]["name"] == "分支测试", r.text[:500])
         imported = r.json()["workflow"]
         check(imported["id"] != wid and imported["node_count"] == wf["node_count"], "workflow imported as a new workflow")
+
+        sample = json.loads((ROOT / "examples" / "workflows" / "95598-daily-usage.qywechat-workflow.json").read_text(encoding="utf-8"))
+        r = client.post("/api/workflows/import", json=sample)
+        check(r.status_code == 200, r.text[:800])
+        usage_wf = r.json()["workflow"]
+        usage_nodes = usage_wf["definition"]["nodes"]
+        check(usage_wf["node_count"] == 17, "95598 workflow has 17 nodes")
+        check(
+            sum(1 for n in usage_nodes if n["type"] == "delay" and n["config"].get("seconds") == 14400) == 3,
+            "95598 workflow uses three direct 4-hour delays",
+        )
+        check(
+            usage_wf["schedule"]["enabled"] and usage_wf["schedule"]["cron"] == "0 8 * * *",
+            "95598 workflow keeps the 08:00 schedule",
+        )
 
         print("\nALL CORE TESTS PASSED")
         print("data dir:", TMP)

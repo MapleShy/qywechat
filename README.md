@@ -24,7 +24,7 @@
 | 脚本库 | 上传并在线编辑 `.py` / `.js` 脚本，上传或保存后在脚本库添加参数就能直接测试（单文件大小上限可在系统设置中调整，默认 512KB）；在工作流里定时或按接口返回执行，stdin JSON → stdout JSON |
 | 密钥库 | 加密保存第三方 Token / 密码，用 `{{ secrets.NAME }}` 引用，日志自动脱敏 |
 | 运行日志 | 工作流运行轨迹（每步输入/输出/耗时/错误）与消息推送明细（请求/响应），保留 7 天自动清理 |
-| 版本与更新 | 侧边栏常驻显示当前版本，登录页显示版本号；系统设置可查看当前版本和版本更新记录，并可点击“检测更新”立即触发 Watchtower 检查/更新 |
+| 版本与更新 | 侧边栏常驻显示当前版本，登录页显示版本号；系统设置可查看当前版本和版本更新记录，并可点击“检查更新”查看是否有新版本（只提示，不自动更新） |
 | 定时调度 | 精确到分钟的自定义 Cron + 时区，可预览未来 5 次执行时间；同一工作流不并发，错过不补跑 |
 
 ---
@@ -45,7 +45,7 @@ docker compose up -d --build
 - 数据持久化在命名卷 `wecom-reminder-hub-data`（容器内 `/app/data`），重建容器 / 升级镜像不丢数据；容器以非 root 用户（uid 1000）运行。
 - 镜像内同时带 Python 3.13 与 Node.js 22，`.py` / `.js` 脚本都能跑；`.env` 里 `INSTALL_NODE=false` 可跳过安装 Node。
 - 推送 `main` 分支或 `v*` 标签后，GitHub Actions 会构建 `linux/amd64` + `linux/arm64` 镜像并发布到 GHCR：`ghcr.io/<owner>/<repo>:latest`，可直接 `docker pull` 后配合 compose 使用。配置 `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` 两个 Secrets 后，同一镜像也会同步推到 Docker Hub（`docker.io/<用户名>/<仓库名>:latest`），飞牛 fnOS 等 NAS 面板只对 Docker Hub 的 `:latest` 提示「有新版本」，详见 `Docker/README.md` 3.1 节。
-- **fnOS 自动更新**：使用 `Docker/docker-compose.auto.yml`（GHCR 国内源镜像 + Watchtower）即可在每次 `main` 构建成功后自动拉取并重建容器；详见 **[Docker/README.md](Docker/README.md)** 3.2 节。
+- **fnOS 镜像更新**：推荐用 Docker Hub 上的 `:latest` 镜像，让飞牛 Docker 在本地镜像页提示「有新版本」；仓库也保留了可选的 `Docker/docker-compose.auto.yml`（额外 Watchtower 容器，会自动拉取和重建）。详见 **[Docker/README.md](Docker/README.md)** 3.1 / 3.2 节。
 - 端口修改、绑定宿主机目录、备份恢复、反向代理 HTTPS、纯 `docker run` 用法等详见 **[Docker/README.md](Docker/README.md)**。
 
 ### 2.2 Windows 版

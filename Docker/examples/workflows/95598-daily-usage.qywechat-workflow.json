@@ -1,0 +1,458 @@
+{
+  "format": "qywechat-workflow",
+  "format_version": 1,
+  "workflow": {
+    "name": "95598 昨日用电量提醒",
+    "description": "每天 08:00 查询昨日用电量：有数据立即推送；未出则每 4 小时重试（12 / 16 / 20 点）；20:00 仍未出推送“昨日用电量未出”。",
+    "enabled": true,
+    "definition": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "node_trigger",
+          "key": "trigger_1",
+          "type": "trigger",
+          "name": "触发器",
+          "x": 40,
+          "y": 160,
+          "config": {
+            "schedule_enabled": true,
+            "cron": "0 8 * * *",
+            "timezone": "Asia/Shanghai",
+            "inputs": []
+          }
+        },
+        {
+          "id": "node_query8",
+          "key": "query8",
+          "type": "script",
+          "name": "8点查询昨日用电量",
+          "x": 240,
+          "y": 160,
+          "config": {
+            "script_id": "c19a631d6e1b",
+            "args": [
+              {
+                "key": "phone",
+                "value": "{{ secrets.SGCC_PHONE }}"
+              },
+              {
+                "key": "email",
+                "value": "{{ secrets.SGCC_EMAIL }}"
+              },
+              {
+                "key": "password",
+                "value": "{{ secrets.SGCC_PASSWORD }}"
+              },
+              {
+                "key": "soft_fail",
+                "value": "true"
+              }
+            ],
+            "timeout": 90
+          }
+        },
+        {
+          "id": "node_check8",
+          "key": "check8",
+          "type": "condition",
+          "name": "8点有昨日数据？",
+          "x": 440,
+          "y": 160,
+          "config": {
+            "logic": "and",
+            "rules": [
+              {
+                "left": "{{ nodes.query8.output.has_yesterday }}",
+                "op": "truthy"
+              }
+            ]
+          }
+        },
+        {
+          "id": "node_send8",
+          "key": "send8",
+          "type": "send_message",
+          "name": "8点推送用电量",
+          "x": 640,
+          "y": 80,
+          "config": {
+            "source": "inline",
+            "inline_type": "text",
+            "inline_config": {
+              "content": "昨日（{{ nodes.query8.output.yesterday }}）用电量已出\n户号：{{ nodes.query8.output.account_no }}\n总用电：{{ nodes.query8.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query8.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query8.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query8.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query8.output.yesterday_usage.tip_kwh }} kWh"
+            },
+            "robot_ids": [
+              "2c1e925af09f"
+            ],
+            "fail_on_error": true
+          }
+        },
+        {
+          "id": "node_delay_to12",
+          "key": "delay_to12",
+          "type": "delay",
+          "name": "等待4小时到12点",
+          "x": 640,
+          "y": 240,
+          "config": {
+            "seconds": 14400
+          }
+        },
+        {
+          "id": "node_query12",
+          "key": "query12",
+          "type": "script",
+          "name": "12点查询昨日用电量",
+          "x": 840,
+          "y": 240,
+          "config": {
+            "script_id": "c19a631d6e1b",
+            "args": [
+              {
+                "key": "phone",
+                "value": "{{ secrets.SGCC_PHONE }}"
+              },
+              {
+                "key": "email",
+                "value": "{{ secrets.SGCC_EMAIL }}"
+              },
+              {
+                "key": "password",
+                "value": "{{ secrets.SGCC_PASSWORD }}"
+              },
+              {
+                "key": "soft_fail",
+                "value": "true"
+              }
+            ],
+            "timeout": 90
+          }
+        },
+        {
+          "id": "node_check12",
+          "key": "check12",
+          "type": "condition",
+          "name": "12点有昨日数据？",
+          "x": 1040,
+          "y": 240,
+          "config": {
+            "logic": "and",
+            "rules": [
+              {
+                "left": "{{ nodes.query12.output.has_yesterday }}",
+                "op": "truthy"
+              }
+            ]
+          }
+        },
+        {
+          "id": "node_send12",
+          "key": "send12",
+          "type": "send_message",
+          "name": "12点推送用电量",
+          "x": 1240,
+          "y": 160,
+          "config": {
+            "source": "inline",
+            "inline_type": "text",
+            "inline_config": {
+              "content": "昨日（{{ nodes.query12.output.yesterday }}）用电量已出\n户号：{{ nodes.query12.output.account_no }}\n总用电：{{ nodes.query12.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query12.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query12.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query12.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query12.output.yesterday_usage.tip_kwh }} kWh"
+            },
+            "robot_ids": [
+              "2c1e925af09f"
+            ],
+            "fail_on_error": true
+          }
+        },
+        {
+          "id": "node_delay_to16",
+          "key": "delay_to16",
+          "type": "delay",
+          "name": "等待4小时到16点",
+          "x": 1240,
+          "y": 320,
+          "config": {
+            "seconds": 14400
+          }
+        },
+        {
+          "id": "node_query16",
+          "key": "query16",
+          "type": "script",
+          "name": "16点查询昨日用电量",
+          "x": 1440,
+          "y": 320,
+          "config": {
+            "script_id": "c19a631d6e1b",
+            "args": [
+              {
+                "key": "phone",
+                "value": "{{ secrets.SGCC_PHONE }}"
+              },
+              {
+                "key": "email",
+                "value": "{{ secrets.SGCC_EMAIL }}"
+              },
+              {
+                "key": "password",
+                "value": "{{ secrets.SGCC_PASSWORD }}"
+              },
+              {
+                "key": "soft_fail",
+                "value": "true"
+              }
+            ],
+            "timeout": 90
+          }
+        },
+        {
+          "id": "node_check16",
+          "key": "check16",
+          "type": "condition",
+          "name": "16点有昨日数据？",
+          "x": 1640,
+          "y": 320,
+          "config": {
+            "logic": "and",
+            "rules": [
+              {
+                "left": "{{ nodes.query16.output.has_yesterday }}",
+                "op": "truthy"
+              }
+            ]
+          }
+        },
+        {
+          "id": "node_send16",
+          "key": "send16",
+          "type": "send_message",
+          "name": "16点推送用电量",
+          "x": 1840,
+          "y": 240,
+          "config": {
+            "source": "inline",
+            "inline_type": "text",
+            "inline_config": {
+              "content": "昨日（{{ nodes.query16.output.yesterday }}）用电量已出\n户号：{{ nodes.query16.output.account_no }}\n总用电：{{ nodes.query16.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query16.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query16.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query16.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query16.output.yesterday_usage.tip_kwh }} kWh"
+            },
+            "robot_ids": [
+              "2c1e925af09f"
+            ],
+            "fail_on_error": true
+          }
+        },
+        {
+          "id": "node_delay_to20",
+          "key": "delay_to20",
+          "type": "delay",
+          "name": "等待4小时到20点",
+          "x": 1840,
+          "y": 400,
+          "config": {
+            "seconds": 14400
+          }
+        },
+        {
+          "id": "node_query20",
+          "key": "query20",
+          "type": "script",
+          "name": "20点查询昨日用电量",
+          "x": 2040,
+          "y": 400,
+          "config": {
+            "script_id": "c19a631d6e1b",
+            "args": [
+              {
+                "key": "phone",
+                "value": "{{ secrets.SGCC_PHONE }}"
+              },
+              {
+                "key": "email",
+                "value": "{{ secrets.SGCC_EMAIL }}"
+              },
+              {
+                "key": "password",
+                "value": "{{ secrets.SGCC_PASSWORD }}"
+              },
+              {
+                "key": "soft_fail",
+                "value": "true"
+              }
+            ],
+            "timeout": 90
+          }
+        },
+        {
+          "id": "node_check20",
+          "key": "check20",
+          "type": "condition",
+          "name": "20点有昨日数据？",
+          "x": 2240,
+          "y": 400,
+          "config": {
+            "logic": "and",
+            "rules": [
+              {
+                "left": "{{ nodes.query20.output.has_yesterday }}",
+                "op": "truthy"
+              }
+            ]
+          }
+        },
+        {
+          "id": "node_send20",
+          "key": "send20",
+          "type": "send_message",
+          "name": "20点推送用电量",
+          "x": 2440,
+          "y": 320,
+          "config": {
+            "source": "inline",
+            "inline_type": "text",
+            "inline_config": {
+              "content": "昨日（{{ nodes.query20.output.yesterday }}）用电量已出\n户号：{{ nodes.query20.output.account_no }}\n总用电：{{ nodes.query20.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query20.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query20.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query20.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query20.output.yesterday_usage.tip_kwh }} kWh"
+            },
+            "robot_ids": [
+              "2c1e925af09f"
+            ],
+            "fail_on_error": true
+          }
+        },
+        {
+          "id": "node_send_missing",
+          "key": "send_missing",
+          "type": "send_message",
+          "name": "20点推送未出提醒",
+          "x": 2440,
+          "y": 540,
+          "config": {
+            "source": "inline",
+            "inline_type": "text",
+            "inline_config": {
+              "content": "昨日用电量未出"
+            },
+            "robot_ids": [
+              "2c1e925af09f"
+            ],
+            "fail_on_error": true
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_node_trigger_out_node_query8",
+          "source": "node_trigger",
+          "sourceHandle": "out",
+          "target": "node_query8",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_query8_out_node_check8",
+          "source": "node_query8",
+          "sourceHandle": "out",
+          "target": "node_check8",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check8_true_node_send8",
+          "source": "node_check8",
+          "sourceHandle": "true",
+          "target": "node_send8",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check8_false_node_delay_to12",
+          "source": "node_check8",
+          "sourceHandle": "false",
+          "target": "node_delay_to12",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_delay_to12_out_node_query12",
+          "source": "node_delay_to12",
+          "sourceHandle": "out",
+          "target": "node_query12",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_query12_out_node_check12",
+          "source": "node_query12",
+          "sourceHandle": "out",
+          "target": "node_check12",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check12_true_node_send12",
+          "source": "node_check12",
+          "sourceHandle": "true",
+          "target": "node_send12",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check12_false_node_delay_to16",
+          "source": "node_check12",
+          "sourceHandle": "false",
+          "target": "node_delay_to16",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_delay_to16_out_node_query16",
+          "source": "node_delay_to16",
+          "sourceHandle": "out",
+          "target": "node_query16",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_query16_out_node_check16",
+          "source": "node_query16",
+          "sourceHandle": "out",
+          "target": "node_check16",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check16_true_node_send16",
+          "source": "node_check16",
+          "sourceHandle": "true",
+          "target": "node_send16",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check16_false_node_delay_to20",
+          "source": "node_check16",
+          "sourceHandle": "false",
+          "target": "node_delay_to20",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_delay_to20_out_node_query20",
+          "source": "node_delay_to20",
+          "sourceHandle": "out",
+          "target": "node_query20",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_query20_out_node_check20",
+          "source": "node_query20",
+          "sourceHandle": "out",
+          "target": "node_check20",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check20_true_node_send20",
+          "source": "node_check20",
+          "sourceHandle": "true",
+          "target": "node_send20",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e_node_check20_false_node_send_missing",
+          "source": "node_check20",
+          "sourceHandle": "false",
+          "target": "node_send_missing",
+          "targetHandle": "in"
+        }
+      ]
+    }
+  }
+}

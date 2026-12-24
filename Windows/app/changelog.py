@@ -3,13 +3,21 @@ from __future__ import annotations
 
 CHANGELOG = [
     {
+        "version": "1.4.1",
+        "date": "2026-12-24",
+        "title": "检查更新只提示新版本",
+        "changes": [
+            "“检查更新”按钮现在只查询 GitHub 最新发布版本，并显示当前版本与最新版本；发现新版时提示到飞牛 Docker 的本地镜像里更新。",
+            "不再依赖 Watchtower HTTP API，不自动拉取或重启容器，也不需要配置 UPDATE_TRIGGER_URL / UPDATE_TRIGGER_TOKEN。",
+        ],
+    },
+    {
         "version": "1.4.0",
         "date": "2026-12-24",
-        "title": "工作流导入导出与检测更新",
+        "title": "工作流导入导出与版本检查入口",
         "changes": [
             "工作流列表支持导出 JSON 文件、从文件或粘贴 JSON 导入；导入时保留名称、说明、启用状态和定时配置，并经过完整校验。",
-            "系统设置“版本与更新记录”新增“检测更新”按钮；Docker 自动更新版会调用 Watchtower 立即检查，并在发现新镜像时自动拉取、重建。",
-            "自动更新 Compose 启用 Watchtower HTTP API，与原有的定时轮询同时工作。",
+            "系统设置“版本与更新记录”新增“检查更新”入口。",
         ],
     },
     {
