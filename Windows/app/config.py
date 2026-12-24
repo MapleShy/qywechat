@@ -20,7 +20,7 @@ WECOM_BASE_URL = os.environ.get("WECOM_BASE_URL", "https://qyapi.weixin.qq.com")
 OPEN_BROWSER = os.environ.get("REMINDER_OPEN_BROWSER", "").strip().lower() in ("1", "true", "yes", "on")
 
 APP_NAME = "企微提醒台"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 
 LOG_RETENTION_DAYS = 7
 SESSION_COOKIE = "rb_session"

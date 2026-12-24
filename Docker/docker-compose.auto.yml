@@ -1,0 +1,49 @@
+name: wecom-reminder-hub
+
+services:
+  reminder-hub:
+    image: ${REMINDER_IMAGE:-ghcr.io/mapleshy/qywechat:latest}
+    pull_policy: always
+    container_name: wecom-reminder-hub
+    restart: unless-stopped
+    stop_grace_period: 30s
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    ports:
+      # 宿主机端口:容器端口；仅本机访问可改为 "127.0.0.1:8765:8765"
+      - "${APP_PORT:-8765}:8765"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      HOST: 0.0.0.0
+      PORT: 8765
+      REMINDER_DATA_DIR: /app/data
+      REMINDER_OPEN_BROWSER: "0"
+      # 仅首次启动时用于创建管理员（已有管理员不会被覆盖）；留空则首次打开网页时创建
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - reminder_data:/app/data
+    security_opt:
+      - no-new-privileges:true
+
+  watchtower:
+    # containrrr/watchtower 已停止维护；这里使用其持续维护的社区分支。
+    image: nickfedor/watchtower:latest
+    pull_policy: always
+    container_name: wecom-reminder-hub-watchtower
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 只更新带上述 label 的 reminder-hub，不会动宿主机上的其他容器。
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_TIMEOUT: 30s
+      # 秒；默认每小时检查一次。可在 .env 里改 WATCHTOWER_POLL_INTERVAL。
+      WATCHTOWER_POLL_INTERVAL: ${WATCHTOWER_POLL_INTERVAL:-3600}
+    volumes:
+      # fnOS / 常见 Linux Docker 的 socket 路径；如不同可在 .env 设 DOCKER_SOCK。
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+
+volumes:
+  reminder_data:
+    name: wecom-reminder-hub-data

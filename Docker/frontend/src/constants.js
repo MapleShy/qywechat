@@ -135,7 +135,7 @@ export const NODE_TYPES = {
     label: '延时',
     prefix: 'delay',
     color: '#8d99ae',
-    desc: '等待 0–300 秒再继续',
+    desc: '等待 0–14400 秒（4 小时）再继续',
     defaultName: '延时',
     defaultConfig: () => ({ seconds: 3 }),
   },

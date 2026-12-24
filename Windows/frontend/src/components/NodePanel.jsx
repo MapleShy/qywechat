@@ -651,7 +651,7 @@ function SendMessageForm({ cfg, setCfg, packs, robots, packDetail, loadPackDetai
 function DelayForm({ cfg, setCfg }) {
   return (
     <>
-      <Field label="延时秒数" required hint="0–300 秒，支持 {{ 模板 }} 表达式">
+      <Field label="延时秒数" required hint="0–14400 秒（4 小时），支持 {{ 模板 }} 表达式">
         <input className="input" value={cfg.seconds ?? 3} onChange={(e) => setCfg({ seconds: e.target.value })} placeholder="3" />
       </Field>
       <div className="ref-hint">用于给接口或群机器人限流留出间隔。输出：<code>{'nodes.别名.output.slept_seconds'}</code>。</div>

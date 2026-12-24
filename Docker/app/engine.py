@@ -35,6 +35,7 @@ from .templating import (
 NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MAX_STEPS = 5000
 MAX_LOOP_ITERATIONS = 500
+MAX_DELAY_SECONDS = 4 * 60 * 60
 
 
 def _plain_number(value: Any) -> Any:
@@ -442,8 +443,8 @@ def _validate_node_config(node: dict, errors: list[str]) -> None:
     elif ntype == "delay":
         try:
             seconds = float(cfg.get("seconds", 1))
-            if not (0 <= seconds <= 300):
-                local.append("延时秒数必须在 0 到 300 之间")
+            if not (0 <= seconds <= MAX_DELAY_SECONDS):
+                local.append(f"延时秒数必须在 0 到 {MAX_DELAY_SECONDS} 之间")
         except (TypeError, ValueError):
             local.append("延时秒数必须是数字")
 
@@ -1125,8 +1126,8 @@ class WorkflowEngine:
 
     async def _exec_delay(self, node: dict, cfg: dict) -> tuple[str, Any, Any]:
         seconds = float(render_value(cfg.get("seconds", 1), self.ctx, "number"))
-        if not (0 <= seconds <= 300):
-            raise ValueError("延时秒数必须在 0 到 300 之间")
+        if not (0 <= seconds <= MAX_DELAY_SECONDS):
+            raise ValueError(f"延时秒数必须在 0 到 {MAX_DELAY_SECONDS} 之间")
         await asyncio.sleep(seconds)
         return "out", {"slept_seconds": seconds}, {"seconds": seconds}
 
