@@ -106,7 +106,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=smoke
+          cache-from: |
+            type=gha,scope=smoke
+            type=gha,scope=ghcr
           cache-to: type=gha,mode=max,scope=ghcr
 
   # 飞牛 fnOS 等 NAS 面板只对 Docker Hub 上的 :latest 镜像提示「有新版本」。
