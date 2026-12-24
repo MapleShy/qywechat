@@ -6,12 +6,14 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
 from .. import config
+from ..changelog import CHANGELOG
 from ..db import db, purge_old_logs, set_setting, get_setting, utcnow_iso, to_iso
 from ..security import decrypt_text, encrypt_text, require_user
 from ..scripts_store import (
@@ -155,24 +157,35 @@ def update_settings(payload: dict = Body(...)) -> dict:
 # ---------------------------------------------------------------------------
 # Runtime / maintenance
 # ---------------------------------------------------------------------------
-def _node_info() -> tuple[bool, str | None]:
+_node_info_cache: tuple[float, tuple[bool, str | None]] | None = None
+
+
+def _node_info(force: bool = False) -> tuple[bool, str | None]:
+    global _node_info_cache
+    now = time.monotonic()
+    if not force and _node_info_cache is not None and now - _node_info_cache[0] < 60.0:
+        return _node_info_cache[1]
     from ..script_runner import find_node
 
     node = find_node()
     if not node:
+        _node_info_cache = (now, (False, None))
         return False, None
     try:
         res = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=4)
         if res.returncode == 0:
-            return True, (res.stdout or "").strip()
+            result = (True, (res.stdout or "").strip())
+            _node_info_cache = (now, result)
+            return result
     except Exception:
         pass
+    _node_info_cache = (now, (False, None))
     return False, None
 
 
 @router.get("/runtime")
-def runtime_info() -> dict:
-    node_ok, node_version = _node_info()
+def runtime_info(refresh: bool = False) -> dict:
+    node_ok, node_version = _node_info(force=refresh)
     return {
         "app_name": config.APP_NAME,
         "version": config.APP_VERSION,
@@ -185,6 +198,11 @@ def runtime_info() -> dict:
         "default_timezone": config.DEFAULT_TIMEZONE,
         "wecom_api_base": config.WECOM_BASE_URL,
     }
+
+
+@router.get("/changelog")
+def changelog_info() -> dict:
+    return {"version": config.APP_VERSION, "entries": CHANGELOG}
 
 
 @router.post("/maintenance/purge-logs")

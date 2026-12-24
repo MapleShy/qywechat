@@ -128,6 +128,15 @@ kbd {
 .sidebar-collapsed .nav-item { justify-content: center; padding: 10px 0; }
 
 .sidebar-bottom { display: flex; flex-direction: column; gap: 8px; width: 100%; border-top: 1px solid var(--border); padding-top: 10px; }
+.sidebar-version {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text-3); font-size: 11.5px; letter-spacing: 0.2px;
+  white-space: nowrap; transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.sidebar-version:hover { color: var(--text); border-color: var(--border-2); background: rgba(91, 140, 255, 0.08); }
+.sidebar-collapsed .sidebar-version { padding: 5px 2px; font-size: 10px; }
 .sidebar-user { display: flex; align-items: center; gap: 8px; padding: 2px; }
 .sidebar-collapsed .sidebar-user { flex-direction: column; }
 .avatar { width: 30px; height: 30px; border-radius: 9px; background: var(--elev); border: 1px solid var(--border-2); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #bcd0ff; flex-shrink: 0; }
@@ -854,6 +863,24 @@ kbd {
 .kv-val { color: var(--text); word-break: break-all; font-family: var(--mono); font-size: 12px; }
 .maintenance-actions { margin-top: 2px; }
 
+.version-card { scroll-margin-top: 16px; }
+.version-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: linear-gradient(135deg, rgba(91, 140, 255, 0.16), rgba(124, 92, 255, 0.08));
+}
+.version-kicker { font-size: 11px; color: var(--text-3); letter-spacing: 0.6px; }
+.version-number { margin-top: 2px; font-size: 26px; font-weight: 800; line-height: 1.2; color: #e8f0ff; letter-spacing: 0.4px; }
+.version-note { max-width: 300px; color: var(--text-2); font-size: 12px; line-height: 1.6; text-align: right; }
+.changelog-list { list-style: none; margin: 0; padding: 0 3px 0 0; display: flex; flex-direction: column; gap: 9px; max-height: 430px; overflow: auto; }
+.changelog-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(12, 20, 34, 0.55); }
+.changelog-head { display: flex; align-items: center; gap: 7px; }
+.changelog-version { color: #d6e3ff; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+.changelog-date { margin-left: auto; color: var(--text-3); font-size: 11.5px; }
+.changelog-title { margin-top: 4px; color: var(--text); font-size: 13px; font-weight: 600; }
+.changelog-changes { margin: 6px 0 0; padding-left: 17px; display: flex; flex-direction: column; gap: 3px; color: var(--text-2); font-size: 12px; line-height: 1.6; }
+.login-version { color: var(--text-3); }
+
 /* ==========================================================================
    Instant message page
    ========================================================================== */
@@ -908,4 +935,6 @@ kbd {
   .secret-form { grid-template-columns: 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
   .kv-row { grid-template-columns: 1fr 1fr 28px; }
+  .version-banner { flex-direction: column; align-items: flex-start; }
+  .version-note { max-width: none; text-align: left; }
 }

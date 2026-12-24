@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useLocation, useOutletContext } from 'react-router-dom'
 import {
   Eraser,
   FileCode2,
+  History,
   Info,
   KeyRound,
   RefreshCw,
@@ -205,10 +206,10 @@ function RuntimeCard() {
   const [info, setInfo] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (refresh = false) => {
     setLoading(true)
     try {
-      setInfo(await api('/runtime'))
+      setInfo(await api(`/runtime${refresh ? '?refresh=1' : ''}`))
     } catch (e) {
       toast(errText(e), 'error')
     } finally {
@@ -245,7 +246,7 @@ function RuntimeCard() {
     <section className="card settings-card">
       <div className="card-head">
         <div className="card-title"><Server size={16} /> 运行环境</div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => load(true)} disabled={loading}>
           {loading ? <Spinner size={13} /> : <RefreshCw size={14} />} 重新检测
         </button>
       </div>
@@ -260,6 +261,64 @@ function RuntimeCard() {
       <div className="field-hint settings-lead">
         以上均为只读信息。数据目录包含 SQLite 数据库、加密密钥 <code>secret.key</code>、上传素材与脚本；备份时请整体复制 <code>data/</code> 目录，<code>secret.key</code> 丢失后已保存的 Webhook 与密钥将无法解密。
       </div>
+    </section>
+  )
+}
+
+function VersionCard() {
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api('/changelog')
+      .then((res) => { if (alive) setData(res) })
+      .catch((e) => { if (alive) setError(errText(e)) })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [])
+
+  return (
+    <section className="card settings-card version-card" id="changelog">
+      <div className="card-head">
+        <div className="card-title"><History size={16} /> 版本与更新记录</div>
+        {data?.version && <span className="badge badge-type">当前 v{data.version}</span>}
+      </div>
+      {loading && !data ? (
+        <LoadingBlock text="正在读取版本更新记录…" />
+      ) : error ? (
+        <div className="form-error">{error}</div>
+      ) : data && (
+        <>
+          <div className="version-banner">
+            <div>
+              <div className="version-kicker">当前版本</div>
+              <div className="version-number">v{data.version}</div>
+            </div>
+            <p className="version-note">
+              Docker 自动更新版会在新镜像发布后由 Watchtower 拉取并重建容器，数据卷保持不变。
+            </p>
+          </div>
+          <ol className="changelog-list">
+            {(data.entries || []).map((entry) => (
+              <li className="changelog-item" key={entry.version}>
+                <div className="changelog-head">
+                  <span className="changelog-version">v{entry.version}</span>
+                  {entry.version === data.version && <span className="badge badge-ok">当前</span>}
+                  <span className="changelog-date">{entry.date}</span>
+                </div>
+                <div className="changelog-title">{entry.title}</div>
+                <ul className="changelog-changes">
+                  {(entry.changes || []).map((change, index) => (
+                    <li key={index}>{change}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </section>
   )
 }
@@ -404,17 +463,26 @@ function ScriptLimitCard() {
 
 export default function SettingsPage() {
   const { username } = useOutletContext() || {}
+  const location = useLocation()
+
+  useEffect(() => {
+    if (location.hash === '#changelog') {
+      const target = document.getElementById('changelog')
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [location.hash])
+
   return (
     <div className="page">
       <PageHeader
         title="系统设置"
-        desc="管理员账号、密钥库、脚本上传上限、运行环境与日志维护。所有敏感信息加密保存，页面与日志只显示掩码。"
+        desc="管理员账号、密钥库、脚本上传上限、运行环境、版本更新记录与日志维护。所有敏感信息加密保存，页面与日志只显示掩码。"
         icon={ShieldCheck}
       />
       <div className="callout">
         <Info size={17} />
         <div>
-          <b>安全提示：</b>企业微信 Webhook 的 key 等同于发消息的凭证，不要提交到 GitHub 或发到公开群里；本 Windows 版默认只监听本机 <code>127.0.0.1:8765</code>。
+          <b>安全提示：</b>企业微信 Webhook 的 key 等同于发消息的凭证，不要提交到 GitHub 或发到公开群里；Windows 版默认只监听本机 <code>127.0.0.1:8765</code>，Docker 版默认监听 <code>0.0.0.0</code>，请只在内网 / VPN 中使用并设置强密码。
         </div>
       </div>
       <div className="settings-grid">
@@ -423,6 +491,7 @@ export default function SettingsPage() {
           <SecretsCard />
         </div>
         <div className="settings-col">
+          <VersionCard />
           <RuntimeCard />
           <ScriptLimitCard />
           <MaintenanceCard />

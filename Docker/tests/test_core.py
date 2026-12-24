@@ -65,6 +65,13 @@ def main():
         check(r.status_code == 200, "login")
         r = client.get("/api/auth/me")
         check(r.json()["username"] == "admin", "me")
+        r = client.get("/api/changelog")
+        ch = r.json()
+        check(
+            r.status_code == 200 and ch.get("version") and ch.get("entries")
+            and ch["entries"][0].get("version") == ch["version"],
+            "changelog matches current version",
+        )
 
         print("== robots ==")
         wh = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key-1234"

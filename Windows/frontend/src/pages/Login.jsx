@@ -88,6 +88,7 @@ export default function LoginPage({ status, onAuthed }) {
           </div>
           <div className="login-footnote">
             <ShieldCheck size={14} /> 单管理员本地部署 · Webhook 与密钥加密存储
+            {status?.version && <span className="login-version"> · v{status.version}</span>}
           </div>
         </section>
 

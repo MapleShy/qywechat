@@ -51,7 +51,7 @@ const TITLES = [
   { test: /^\/settings/, title: '系统设置' },
 ]
 
-function Layout({ username, onLogout, onAuthed }) {
+function Layout({ username, version, onLogout, onAuthed }) {
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('rb-sidebar-collapsed') === '1')
   const isEditor = /^\/workflows\/[^/]+/.test(location.pathname)
@@ -93,6 +93,13 @@ function Layout({ username, onLogout, onAuthed }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <NavLink
+            to="/settings#changelog"
+            className="sidebar-version"
+            title="当前版本，点击查看版本更新记录"
+          >
+            {collapsed ? `v${version || '—'}` : `v${version || '—'} · 更新记录`}
+          </NavLink>
           <button type="button" className="nav-item sidebar-toggle" onClick={toggle}>
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             {!collapsed && <span>收起侧栏</span>}
@@ -188,7 +195,7 @@ function Root() {
 
   return (
     <Routes>
-      <Route element={<Layout username={status.username} onLogout={handleLogout} onAuthed={refresh} />}>
+      <Route element={<Layout username={status.username} version={status.version} onLogout={handleLogout} onAuthed={refresh} />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/studio" element={<Studio />} />
         <Route path="/instant" element={<Instant />} />
