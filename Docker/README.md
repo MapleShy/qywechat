@@ -72,7 +72,7 @@ docker pull ghcr.io/<owner>/<repo>:latest
 
 ### 3.2 自动更新（飞牛 fnOS / Docker Compose + Watchtower）
 
-推荐不想手动拉镜像的 fnOS 部署方式：使用 `docker-compose.auto.yml`。它直接运行 GitHub Actions 发布到 GHCR 的公开镜像，默认使用国内可访问的南京大学 GHCR 镜像源 `ghcr.nju.edu.cn/mapleshy/qywechat:latest`（digest 与官方 `ghcr.io` 一致），并带一个 Watchtower 服务（镜像同样走国内源 `ghcr.nju.edu.cn/nicholas-fedor/watchtower:latest`），默认每小时检查一次新镜像；发现有更新就自动拉取并重建 reminder-hub 容器。数据卷仍使用原来的 `wecom-reminder-hub-data`，数据库、密钥和脚本不会丢。
+推荐不想手动拉镜像的 fnOS 部署方式：使用 `docker-compose.auto.yml`。它直接运行 GitHub Actions 发布到 GHCR 的公开镜像，默认使用国内可访问的南京大学 GHCR 镜像源 `ghcr.nju.edu.cn/mapleshy/qywechat:latest`（digest 与官方 `ghcr.io` 一致），并带一个 Watchtower 服务（镜像同样走国内源 `ghcr.nju.edu.cn/nicholas-fedor/watchtower:latest`），默认每小时检查一次新镜像；发现有更新就自动拉取并重建 reminder-hub 容器。应用“系统设置 → 版本与更新记录”里的 **检测更新** 按钮会调用 Watchtower 的内部 HTTP API，立即检查并在有新镜像时自动更新。数据卷仍使用原来的 `wecom-reminder-hub-data`，数据库、密钥和脚本不会丢。
 
 在飞牛上进入本项目 `Docker/` 目录（或者把这两个文件放到你的 compose 项目目录）：
 
@@ -105,12 +105,14 @@ docker inspect --format '{{.Config.Image}} {{.Image}}' wecom-reminder-hub
 |---|---|---|
 | `REMINDER_IMAGE` | `ghcr.nju.edu.cn/mapleshy/qywechat:latest` | 要自动跟踪的镜像；也可换成官方 GHCR 或 Docker Hub 地址 |
 | `WATCHTOWER_POLL_INTERVAL` | `3600` | 检查间隔（秒），例如改成 `600` 为每 10 分钟检查一次 |
+| `WATCHTOWER_HTTP_API_TOKEN` | `qywechat-internal-update` | 应用“检测更新”按钮与 Watchtower HTTP API 共用的内部令牌；建议改成随机字符串 |
 | `DOCKER_SOCK` | `/var/run/docker.sock` | Docker socket 路径；fnOS 通常默认即可 |
 
 说明：
 
 - GHCR 的 `qywechat` 镜像当前是 Public，国内源 `ghcr.nju.edu.cn` 可直接匿名拉取；如果以后改成私有包，需要先给 Docker/Watchtower 配置 GHCR 登录，或继续使用下面的 Docker Hub 同步方案。
 - Watchtower 使用维护中的社区分支镜像 `nickfedor/watchtower`（原 `containrrr/watchtower` 已停止维护）。
+- 自动更新 Compose 会给 Watchtower 开启仅内部网络可达的 HTTP API（不映射到宿主机端口）；应用通过 `http://watchtower:8080` 和同一 `WATCHTOWER_HTTP_API_TOKEN` 触发立即检测。请保持两个服务在同一个 Compose 项目中。
 - 自动更新会短暂停止并重建 reminder-hub 容器；`stop_grace_period: 30s` 给应用正常关闭留时间。正在运行的 workflow/延时流程如果刚好跨过更新，会被中断（这是容器重建的正常代价）。
 - 从旧的手动 compose 切换时只需保留原数据卷：两个 compose 都使用命名卷 `wecom-reminder-hub-data`。切换前建议按第 4 节备份一次。
 - 若 fnOS 使用 Docker Compose 页面编辑而不是命令行，把 `docker-compose.auto.yml` 的内容贴进一个新的 Compose 项目，环境变量沿用原来的 `.env` 即可；旧的 `docker-compose.yml` 不要和自动更新版同时启动（会争用同一个容器名/端口）。

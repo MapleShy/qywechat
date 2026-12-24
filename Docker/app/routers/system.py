@@ -7,10 +7,12 @@ import shutil
 import subprocess
 import sys
 import time
+import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException
 
 from .. import config
 from ..changelog import CHANGELOG
@@ -28,6 +30,7 @@ from ..scripts_store import (
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(require_user)])
 
 SECRET_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+logger = logging.getLogger(__name__)
 
 
 @router.get("/dashboard")
@@ -203,6 +206,37 @@ def runtime_info(refresh: bool = False) -> dict:
 @router.get("/changelog")
 def changelog_info() -> dict:
     return {"version": config.APP_VERSION, "entries": CHANGELOG}
+
+
+def _trigger_watchtower_update() -> None:
+    """Ask the Watchtower HTTP API to check and update the labeled app container now."""
+    base = config.UPDATE_TRIGGER_URL.rstrip("/")
+    if not base:
+        return
+    headers = {"Authorization": f"Bearer {config.UPDATE_TRIGGER_TOKEN}"} if config.UPDATE_TRIGGER_TOKEN else {}
+    try:
+        response = httpx.post(base + "/v1/update", headers=headers, timeout=300.0)
+        if response.status_code >= 400:
+            logger.warning("Watchtower update API HTTP %s: %s", response.status_code, response.text[:200])
+        else:
+            logger.info("Watchtower update requested: %s", response.text[:300])
+    except Exception:
+        logger.exception("Watchtower update request failed")
+
+
+@router.post("/update")
+def trigger_update(background_tasks: BackgroundTasks) -> dict:
+    if not config.UPDATE_TRIGGER_URL or not config.UPDATE_TRIGGER_TOKEN:
+        raise HTTPException(
+            status_code=503,
+            detail="当前部署未配置自动更新。请使用带 Watchtower HTTP API 的 docker-compose.auto.yml，并设置 UPDATE_TRIGGER_URL / UPDATE_TRIGGER_TOKEN。",
+        )
+    background_tasks.add_task(_trigger_watchtower_update)
+    return {
+        "ok": True,
+        "started": True,
+        "message": "已开始检测更新；如果发现新镜像，Watchtower 会自动更新并重启容器。",
+    }
 
 
 @router.post("/maintenance/purge-logs")

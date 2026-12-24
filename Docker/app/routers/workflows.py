@@ -23,6 +23,8 @@ from ..engine import (
 from ..security import require_user
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"], dependencies=[Depends(require_user)])
+WORKFLOW_EXPORT_FORMAT = "qywechat-workflow"
+WORKFLOW_EXPORT_VERSION = 1
 
 
 def _validation_error(errors: list[str]) -> HTTPException:
@@ -142,9 +144,54 @@ def create_workflow(payload: dict = Body(...)) -> dict:
     return {"workflow": _detail(_row(wid))}
 
 
+@router.post("/import")
+def import_workflow(payload: dict = Body(...)) -> dict:
+    wrapped = payload.get("workflow") if isinstance(payload.get("workflow"), dict) else None
+    if wrapped is not None:
+        fmt = payload.get("format")
+        if fmt and fmt != WORKFLOW_EXPORT_FORMAT:
+            raise HTTPException(status_code=400, detail="不是 qywechat 工作流导出文件")
+        if payload.get("format_version") not in (None, WORKFLOW_EXPORT_VERSION):
+            raise HTTPException(status_code=400, detail="不支持该工作流导出格式版本")
+        source = wrapped
+    else:
+        source = payload
+    definition = source.get("definition")
+    if not isinstance(definition, dict):
+        raise HTTPException(status_code=400, detail="导入内容缺少 definition")
+    name = str(source.get("name") or "导入的工作流").strip()[:80] or "导入的工作流"
+    description = str(source.get("description") or "").strip()[:500]
+    created = create_workflow({"name": name, "description": description, "definition": definition})
+    workflow = created["workflow"]
+    if source.get("enabled") is False:
+        workflow = toggle_workflow(workflow["id"], {"enabled": False})["workflow"]
+    return {"workflow": workflow}
+
+
 @router.get("/{workflow_id}")
 def get_workflow(workflow_id: str) -> dict:
     return {"workflow": _detail(_row(workflow_id))}
+
+
+@router.get("/{workflow_id}/export")
+def export_workflow(workflow_id: str) -> dict:
+    row = _row(workflow_id)
+    try:
+        definition = normalize_definition(json.loads(row["definition_json"]))
+    except Exception:
+        definition = default_workflow_definition()
+    return {
+        "format": WORKFLOW_EXPORT_FORMAT,
+        "format_version": WORKFLOW_EXPORT_VERSION,
+        "exported_at": utcnow_iso(),
+        "app_version": config.APP_VERSION,
+        "workflow": {
+            "name": row["name"],
+            "description": row["description"],
+            "enabled": bool(row["enabled"]),
+            "definition": definition,
+        },
+    }
 
 
 @router.put("/{workflow_id}")

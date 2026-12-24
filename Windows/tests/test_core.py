@@ -72,6 +72,8 @@ def main():
             and ch["entries"][0].get("version") == ch["version"],
             "changelog matches current version",
         )
+        r = client.post("/api/update")
+        check(r.status_code == 503, "update trigger requires Watchtower configuration")
 
         print("== robots ==")
         wh = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key-1234"
@@ -220,6 +222,20 @@ def main():
         check(r.status_code == 422 and "环形" in r.text, "cycle rejected")
         r = client.post("/api/workflows", json={"name": "bad", "definition": {"nodes": [trigger, {**h_b, "id": "x"}], "edges": []}})
         check(r.status_code == 422 and "不可达" in r.text, "unreachable node rejected")
+
+        print("== workflow export/import ==")
+        r = client.get(f"/api/workflows/{wid}/export")
+        exported = r.json()
+        check(
+            r.status_code == 200 and exported.get("format") == "qywechat-workflow"
+            and exported.get("format_version") == 1
+            and exported.get("workflow", {}).get("definition", {}).get("nodes"),
+            "workflow export payload",
+        )
+        r = client.post("/api/workflows/import", json=exported)
+        check(r.status_code == 200 and r.json()["workflow"]["name"] == "分支测试", r.text[:500])
+        imported = r.json()["workflow"]
+        check(imported["id"] != wid and imported["node_count"] == wf["node_count"], "workflow imported as a new workflow")
 
         print("\nALL CORE TESTS PASSED")
         print("data dir:", TMP)

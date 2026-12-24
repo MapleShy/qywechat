@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Clock3,
   Copy,
+  Download,
   GitBranch,
   History,
   Pencil,
@@ -11,6 +12,7 @@ import {
   Plus,
   Power,
   Trash2,
+  Upload,
   Workflow as WorkflowIcon,
 } from 'lucide-react'
 import { api, errText } from '../api'
@@ -144,6 +146,10 @@ export default function Workflows() {
   const [runTarget, setRunTarget] = useState(null)
   const [removing, setRemoving] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importText, setImportText] = useState('')
+  const [importError, setImportError] = useState('')
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -193,6 +199,74 @@ export default function Workflows() {
     }
   }
 
+  const exportWorkflow = async (wf) => {
+    try {
+      const res = await api(`/workflows/${wf.id}/export`)
+      const blob = new Blob([`${JSON.stringify(res, null, 2)}\n`], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const base = String(wf.name || 'workflow').replace(/[\\/:*?"<>|\r\n]+/g, '_').slice(0, 80) || 'workflow'
+      a.href = url
+      a.download = `${base}.qywechat-workflow.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      toast(`已导出「${wf.name}」`)
+    } catch (e) {
+      toast(errText(e), 'error', '导出失败')
+    }
+  }
+
+  const openImport = () => {
+    setImportText('')
+    setImportError('')
+    setImportOpen(true)
+  }
+
+  const readImportFile = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      setImportError('文件超过 2MB，请确认选择的是工作流导出文件。')
+      return
+    }
+    try {
+      setImportText(await file.text())
+      setImportError('')
+    } catch {
+      setImportError('读取文件失败')
+    }
+  }
+
+  const submitImport = async () => {
+    setImportError('')
+    let parsed
+    try {
+      parsed = JSON.parse(importText.trim())
+    } catch (e) {
+      setImportError(`JSON 解析失败：${e.message}`)
+      return
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      setImportError('导入内容必须是 JSON 对象')
+      return
+    }
+    setImporting(true)
+    try {
+      const res = await api('/workflows/import', { method: 'POST', body: parsed })
+      setImportOpen(false)
+      await load(true)
+      toast(`已导入工作流「${res.workflow.name}」`)
+      navigate(`/workflows/${res.workflow.id}`)
+    } catch (e) {
+      setImportError(errText(e))
+    } finally {
+      setImporting(false)
+    }
+  }
+
   const toggleEnabled = async (wf) => {
     setBusyId(wf.id)
     try {
@@ -235,9 +309,14 @@ export default function Workflows() {
         desc="用画布自由编排：触发器（手动 / 定时）→ 调用第三方接口 → 条件判断 / 多分支 / 循环 → 变量与模板拼接 → 推送到群机器人。"
         icon={WorkflowIcon}
         actions={
-          <button type="button" className="btn btn-primary" onClick={createNew} disabled={creating}>
-            {creating ? <Spinner size={14} /> : <Plus size={15} />} 新建工作流
-          </button>
+          <>
+            <button type="button" className="btn btn-ghost" onClick={openImport}>
+              <Upload size={15} /> 导入工作流
+            </button>
+            <button type="button" className="btn btn-primary" onClick={createNew} disabled={creating}>
+              {creating ? <Spinner size={14} /> : <Plus size={15} />} 新建工作流
+            </button>
+          </>
         }
       />
 
@@ -323,6 +402,9 @@ export default function Workflows() {
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => duplicate(wf)} disabled={busyId === wf.id} title="复制工作流">
                     <Copy size={14} /> 复制
                   </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => exportWorkflow(wf)} title="导出工作流 JSON">
+                    <Download size={14} /> 导出
+                  </button>
                   <button type="button" className="btn btn-ghost btn-sm btn-ghost-danger wf-delete" onClick={() => setRemoving(wf)} title="删除工作流">
                     <Trash2 size={14} />
                   </button>
@@ -345,6 +427,42 @@ export default function Workflows() {
         onCancel={() => setRemoving(null)}
         onConfirm={doDelete}
       />
+
+      <Modal
+        open={importOpen}
+        onClose={importing ? undefined : () => setImportOpen(false)}
+        title="导入工作流"
+        subtitle="选择工作流导出的 .qywechat-workflow.json，或直接粘贴其中的 JSON。"
+        width={700}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setImportOpen(false)} disabled={importing}>取消</button>
+            <button type="button" className="btn btn-primary" onClick={submitImport} disabled={importing || !importText.trim()}>
+              {importing ? <Spinner size={14} /> : <Upload size={15} />} 导入
+            </button>
+          </>
+        }
+      >
+        <div className="form-stack">
+          <Field label="选择 JSON 文件">
+            <input className="input" type="file" accept=".json,application/json" onChange={readImportFile} disabled={importing} />
+          </Field>
+          <Field label="或粘贴 JSON" hint="支持粘贴导出文件的完整内容">
+            <textarea
+              className="input code-area"
+              rows={14}
+              value={importText}
+              onChange={(e) => setImportText(e.target.value)}
+              placeholder={'{\n  "format": "qywechat-workflow",\n  "workflow": { ... }\n}'}
+              disabled={importing}
+            />
+          </Field>
+          <div className="muted-block">
+            导入会创建一个新的工作流，并保留导出文件中的名称、说明、启用状态和定时设置。脚本节点引用的是原环境的脚本 ID；请确认目标环境已有对应脚本、机器人，以及同名密钥。
+          </div>
+          {importError && <div className="form-error">{importError}</div>}
+        </div>
+      </Modal>
     </div>
   )
 }

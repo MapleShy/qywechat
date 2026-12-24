@@ -269,6 +269,9 @@ function VersionCard() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [updateMsg, setUpdateMsg] = useState('')
+  const [updateKind, setUpdateKind] = useState('info')
 
   useEffect(() => {
     let alive = true
@@ -279,11 +282,57 @@ function VersionCard() {
     return () => { alive = false }
   }, [])
 
+  const waitForUpdate = async (oldVersion) => {
+    const deadline = Date.now() + 150000
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      try {
+        const response = await fetch('/api/health', { cache: 'no-store' })
+        if (!response.ok) continue
+        const health = await response.json()
+        if (health.version && health.version !== oldVersion) {
+          setUpdateKind('success')
+          setUpdateMsg(`已更新到 v${health.version}，页面即将刷新…`)
+          setTimeout(() => window.location.reload(), 1500)
+          return
+        }
+      } catch {
+        // 容器更新期间会短暂连不上，继续等待它重新起来。
+      }
+    }
+    setChecking(false)
+    setUpdateKind('info')
+    setUpdateMsg('检查请求已发送；若发现新版本，容器稍后会自动重启并生效。')
+  }
+
+  const triggerUpdate = async () => {
+    if (!data || checking) return
+    setChecking(true)
+    setUpdateKind('info')
+    setUpdateMsg('正在检测更新并请求 Watchtower 检查镜像…')
+    try {
+      const res = await api('/update', { method: 'POST' })
+      setUpdateMsg(res.message || '已开始检测更新…')
+      await waitForUpdate(data.version)
+    } catch (e) {
+      setChecking(false)
+      setUpdateKind('error')
+      setUpdateMsg(errText(e))
+    }
+  }
+
   return (
     <section className="card settings-card version-card" id="changelog">
       <div className="card-head">
         <div className="card-title"><History size={16} /> 版本与更新记录</div>
-        {data?.version && <span className="badge badge-type">当前 v{data.version}</span>}
+        <div className="version-head-actions">
+          {data?.version && <span className="badge badge-type">当前 v{data.version}</span>}
+          {data && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={triggerUpdate} disabled={checking}>
+              {checking ? <Spinner size={14} /> : <RefreshCw size={14} />} {checking ? '正在更新…' : '检测更新'}
+            </button>
+          )}
+        </div>
       </div>
       {loading && !data ? (
         <LoadingBlock text="正在读取版本更新记录…" />
@@ -300,6 +349,7 @@ function VersionCard() {
               Docker 自动更新版会在新镜像发布后由 Watchtower 拉取并重建容器，数据卷保持不变。
             </p>
           </div>
+          {updateMsg && <div className={`update-message update-${updateKind}`}>{updateMsg}</div>}
           <ol className="changelog-list">
             {(data.entries || []).map((entry) => (
               <li className="changelog-item" key={entry.version}>

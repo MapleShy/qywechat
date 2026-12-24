@@ -3,6 +3,16 @@ from __future__ import annotations
 
 CHANGELOG = [
     {
+        "version": "1.4.0",
+        "date": "2026-12-24",
+        "title": "工作流导入导出与检测更新",
+        "changes": [
+            "工作流列表支持导出 JSON 文件、从文件或粘贴 JSON 导入；导入时保留名称、说明、启用状态和定时配置，并经过完整校验。",
+            "系统设置“版本与更新记录”新增“检测更新”按钮；Docker 自动更新版会调用 Watchtower 立即检查，并在发现新镜像时自动拉取、重建。",
+            "自动更新 Compose 启用 Watchtower HTTP API，与原有的定时轮询同时工作。",
+        ],
+    },
+    {
         "version": "1.3.0",
         "date": "2026-12-24",
         "title": "版本展示与细节优化",
