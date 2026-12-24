@@ -109,16 +109,15 @@ jobs:
           cache-from: type=gha,scope=smoke
           cache-to: type=gha,mode=max,scope=ghcr
 
-  # 飞牛 fnOS 等 NAS 面板只对 Docker Hub 上的 :latest 镜像提示「有新版本」，
-  # 所以同一镜像也同步推到 Docker Hub。未配置 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN 时自动跳过。
+  # 飞牛 fnOS 等 NAS 面板只对 Docker Hub 上的 :latest 镜像提示「有新版本」。
+  # GHCR 已构建好的多架构镜像在这里直接复制到 Docker Hub，不再重复构建/QEMU 模拟。
+  # 未配置 DOCKERHUB_USERNAME / DOCKERHUB_TOKEN 时自动跳过。
   publish-dockerhub:
-    name: Publish to Docker Hub (amd64 + arm64)
-    needs: smoke
+    name: Sync GHCR image to Docker Hub (amd64 + arm64)
+    needs: publish
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
       - name: Check Docker Hub credentials
         id: check
         env:
@@ -143,13 +142,17 @@ jobs:
           repo="$(printf '%s' "$REPO_NAME" | tr '[:upper:]' '[:lower:]')"
           echo "name=docker.io/$user/$repo" >> "$GITHUB_OUTPUT"
 
-      - name: Set up QEMU
-        if: steps.check.outputs.enabled == 'true'
-        uses: docker/setup-qemu-action@v3
-
       - name: Set up Docker Buildx
         if: steps.check.outputs.enabled == 'true'
         uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: steps.check.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Docker Hub
         if: steps.check.outputs.enabled == 'true'
@@ -159,7 +162,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels)
+      - name: Extract Docker Hub tags
         id: meta
         if: steps.check.outputs.enabled == 'true'
         uses: docker/metadata-action@v5
@@ -171,15 +174,16 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push multi-arch image to Docker Hub
+      - name: Copy GHCR multi-arch image to Docker Hub
         if: steps.check.outputs.enabled == 'true'
-        uses: docker/build-push-action@v6
-        with:
-          context: ./Docker
-          file: ./Docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=smoke
-          cache-to: type=gha,mode=max,scope=dockerhub
+        env:
+          TARGET_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          source_base="ghcr.io/$(printf '%s' '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          while IFS= read -r target; do
+            [ -n "$target" ] || continue
+            tag="${target##*:}"
+            echo "Copying ${source_base}:${tag} -> ${target}"
+            docker buildx imagetools create --tag "$target" "${source_base}:${tag}"
+          done <<< "$TARGET_TAGS"

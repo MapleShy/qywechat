@@ -66,6 +66,7 @@ docker pull ghcr.io/<owner>/<repo>:latest
    - `DOCKERHUB_USERNAME`：Docker Hub 用户名；
    - `DOCKERHUB_TOKEN`：上一步的 Access Token。
 4. 到 GitHub 仓库 **Actions → Docker image → Run workflow**（选 `main` 分支）手动运行一次，或直接推送一次 `main`。之后每次推送 `main` / `v*` 标签都会同步更新 Docker Hub 的 `:latest` 和版本号标签。
+   同步任务会直接复制 GHCR 已构建好的多架构镜像清单，不再在 Docker Hub 任务里重复构建。
 5. 在 NAS 上把 compose 的 `image:` 换成 `docker.io/<Docker Hub 用户名>/qywechat:latest`（`docker.io/` 前缀可省略），重新拉取镜像并重建容器。之后镜像更新时，飞牛 Docker 容器/镜像页就会显示「有新版本」。
 
 应用里的「检查更新」按钮只做版本比较：告诉你有无新版本，并提示前往飞牛 Docker → 本地镜像中更新；它不会拉取镜像，也不会重启容器。
