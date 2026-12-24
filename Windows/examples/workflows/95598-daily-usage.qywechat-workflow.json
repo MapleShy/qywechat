@@ -3,7 +3,7 @@
   "format_version": 1,
   "workflow": {
     "name": "95598 昨日用电量提醒",
-    "description": "每天 08:00 查询昨日用电量：有数据立即推送；未出则每 4 小时重试（12 / 16 / 20 点）；20:00 仍未出推送“昨日用电量未出”。",
+    "description": "每天 08:00 查询昨日用电量：有数据立即推送近七天用电详情；未出则每 4 小时重试（12 / 16 / 20 点）；20:00 仍未出推送“昨日用电量未出”。",
     "enabled": true,
     "definition": {
       "version": 1,
@@ -73,14 +73,14 @@
           "id": "node_send8",
           "key": "send8",
           "type": "send_message",
-          "name": "8点推送用电量",
+          "name": "8点推送近七天详情",
           "x": 640,
           "y": 80,
           "config": {
             "source": "inline",
             "inline_type": "text",
             "inline_config": {
-              "content": "昨日（{{ nodes.query8.output.yesterday }}）用电量已出\n户号：{{ nodes.query8.output.account_no }}\n总用电：{{ nodes.query8.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query8.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query8.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query8.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query8.output.yesterday_usage.tip_kwh }} kWh"
+              "content": "95598 近7天用电详情\n户号：{{ nodes.query8.output.account_no }}\n昨日（{{ nodes.query8.output.yesterday }}）数据已出，单位 kWh：\n{% for d in nodes.query8.output.last_7_days %}{{ d.date }}{% if d.date == nodes.query8.output.yesterday %}（昨日）{% endif %}：总 {{ d.usage_kwh }}｜峰 {{ d.peak_kwh }}｜谷 {{ d.valley_kwh }}｜平 {{ d.flat_kwh }}｜尖 {{ d.tip_kwh }}\n{% endfor %}"
             },
             "robot_ids": [
               "2c1e925af09f"
@@ -150,14 +150,14 @@
           "id": "node_send12",
           "key": "send12",
           "type": "send_message",
-          "name": "12点推送用电量",
+          "name": "12点推送近七天详情",
           "x": 1240,
           "y": 160,
           "config": {
             "source": "inline",
             "inline_type": "text",
             "inline_config": {
-              "content": "昨日（{{ nodes.query12.output.yesterday }}）用电量已出\n户号：{{ nodes.query12.output.account_no }}\n总用电：{{ nodes.query12.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query12.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query12.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query12.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query12.output.yesterday_usage.tip_kwh }} kWh"
+              "content": "95598 近7天用电详情\n户号：{{ nodes.query12.output.account_no }}\n昨日（{{ nodes.query12.output.yesterday }}）数据已出，单位 kWh：\n{% for d in nodes.query12.output.last_7_days %}{{ d.date }}{% if d.date == nodes.query12.output.yesterday %}（昨日）{% endif %}：总 {{ d.usage_kwh }}｜峰 {{ d.peak_kwh }}｜谷 {{ d.valley_kwh }}｜平 {{ d.flat_kwh }}｜尖 {{ d.tip_kwh }}\n{% endfor %}"
             },
             "robot_ids": [
               "2c1e925af09f"
@@ -227,14 +227,14 @@
           "id": "node_send16",
           "key": "send16",
           "type": "send_message",
-          "name": "16点推送用电量",
+          "name": "16点推送近七天详情",
           "x": 1840,
           "y": 240,
           "config": {
             "source": "inline",
             "inline_type": "text",
             "inline_config": {
-              "content": "昨日（{{ nodes.query16.output.yesterday }}）用电量已出\n户号：{{ nodes.query16.output.account_no }}\n总用电：{{ nodes.query16.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query16.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query16.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query16.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query16.output.yesterday_usage.tip_kwh }} kWh"
+              "content": "95598 近7天用电详情\n户号：{{ nodes.query16.output.account_no }}\n昨日（{{ nodes.query16.output.yesterday }}）数据已出，单位 kWh：\n{% for d in nodes.query16.output.last_7_days %}{{ d.date }}{% if d.date == nodes.query16.output.yesterday %}（昨日）{% endif %}：总 {{ d.usage_kwh }}｜峰 {{ d.peak_kwh }}｜谷 {{ d.valley_kwh }}｜平 {{ d.flat_kwh }}｜尖 {{ d.tip_kwh }}\n{% endfor %}"
             },
             "robot_ids": [
               "2c1e925af09f"
@@ -304,14 +304,14 @@
           "id": "node_send20",
           "key": "send20",
           "type": "send_message",
-          "name": "20点推送用电量",
+          "name": "20点推送近七天详情",
           "x": 2440,
           "y": 320,
           "config": {
             "source": "inline",
             "inline_type": "text",
             "inline_config": {
-              "content": "昨日（{{ nodes.query20.output.yesterday }}）用电量已出\n户号：{{ nodes.query20.output.account_no }}\n总用电：{{ nodes.query20.output.yesterday_usage.usage_kwh }} kWh\n峰：{{ nodes.query20.output.yesterday_usage.peak_kwh }} kWh\n谷：{{ nodes.query20.output.yesterday_usage.valley_kwh }} kWh\n平：{{ nodes.query20.output.yesterday_usage.flat_kwh }} kWh\n尖：{{ nodes.query20.output.yesterday_usage.tip_kwh }} kWh"
+              "content": "95598 近7天用电详情\n户号：{{ nodes.query20.output.account_no }}\n昨日（{{ nodes.query20.output.yesterday }}）数据已出，单位 kWh：\n{% for d in nodes.query20.output.last_7_days %}{{ d.date }}{% if d.date == nodes.query20.output.yesterday %}（昨日）{% endif %}：总 {{ d.usage_kwh }}｜峰 {{ d.peak_kwh }}｜谷 {{ d.valley_kwh }}｜平 {{ d.flat_kwh }}｜尖 {{ d.tip_kwh }}\n{% endfor %}"
             },
             "robot_ids": [
               "2c1e925af09f"

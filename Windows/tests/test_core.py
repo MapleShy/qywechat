@@ -26,6 +26,7 @@ os.environ["ADMIN_PASSWORD"] = "TestPass123!"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
+from app.templating import render_text  # noqa: E402
 
 PNG_1X1 = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lK3vAwAAAABJRU5ErkJggg=="
@@ -258,6 +259,21 @@ def main():
             usage_wf["schedule"]["enabled"] and usage_wf["schedule"]["cron"] == "0 8 * * *",
             "95598 workflow keeps the 08:00 schedule",
         )
+        usage_send = next(n for n in usage_nodes if n["key"] == "send8")
+        sample_rows = [
+            {"date": f"2026-12-{23 - i:02d}", "usage_kwh": 12.34 + i, "peak_kwh": 4.5, "valley_kwh": 3.1, "flat_kwh": 4.2, "tip_kwh": 0.5}
+            for i in range(7)
+        ]
+        rendered = render_text(
+            usage_send["config"]["inline_config"]["content"],
+            {"nodes": {"query8": {"output": {"account_no": "1234567890", "yesterday": "2026-12-23", "last_7_days": sample_rows}}}},
+        )
+        check(
+            all(f"2026-12-{day:02d}" in rendered for day in range(17, 24))
+            and "2026-12-23（昨日）" in rendered and "总 " in rendered and "｜峰 " in rendered,
+            "95598 message renders seven-day details",
+        )
+        check(len(rendered.encode("utf-8")) <= 2048, "95598 message fits WeCom text limit")
 
         print("\nALL CORE TESTS PASSED")
         print("data dir:", TMP)
